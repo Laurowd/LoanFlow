@@ -1,1 +1,0 @@
-{"version":3,"file":"loan-controller.d.ts","sourceRoot":"","sources":["loan-controller.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,YAAY,EAAE,cAAc,EAAE,MAAM,SAAS,CAAC;AAI5D,UAAU,cAAc;IACtB,MAAM,EAAE,MAAM,CAAC;IACf,YAAY,EAAE,MAAM,CAAC;CACtB;AAED,qBAAa,cAAc;IACnB,MAAM,CAAC,OAAO,EAAE,cAAc,CAAC;QAAE,IAAI,EAAE,cAAc,CAAA;KAAE,CAAC,EAAE,KAAK,EAAE,YAAY;CAuBpF"}
