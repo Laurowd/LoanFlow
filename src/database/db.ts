@@ -1,5 +1,6 @@
 import postgres from 'postgres';
 import 'dotenv/config';
+import { buildDatabaseOptions } from './db-config.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -7,8 +8,7 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL environment variable is required');
 }
 
-const useSsl = process.env.DATABASE_SSL === 'true';
-
-export const sql = postgres(databaseUrl, {
-  ssl: useSsl ? 'require' : false,
-});
+export const sql = postgres(
+  databaseUrl,
+  buildDatabaseOptions({ databaseSsl: process.env.DATABASE_SSL }),
+);
