@@ -1,4 +1,4 @@
-﻿{
+{
     "name":  "loan-management-api",
     "version":  "1.0.0",
     "type":  "module",
@@ -9,7 +9,7 @@
                     "build":  "tsc",
                     "start":  "node dist/server.js",
                     "db:create":  "tsx src/scripts/create-table.ts",
-                    "test":  "echo \"No automated tests configured yet\""
+                    "test":  "node --import tsx --test src/services/approval-service.test.ts"
                 },
     "keywords":  [
                      "fastify",
