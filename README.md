@@ -1,6 +1,6 @@
 # LoanFlow - Loan Management API
 
-STILL IN DEVELOPMENT
+STILL IN DEVELOPMENT!
 
 LoanFlow is a full stack mini fintech MVP for loan simulation, hybrid approval, installment tracking, fake payments, and admin review. It started as a small Fastify API and evolved into a portfolio-ready project with a Vue.js frontend.
 
