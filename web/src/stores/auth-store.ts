@@ -2,43 +2,30 @@ import { defineStore } from 'pinia'
 import {
   getMe,
   login as loginRequest,
-  type AuthSession,
   type AuthUser,
   type LoginPayload,
 } from '../services/auth-service'
+import {
+  clearStoredSession,
+  readStoredSession,
+  writeStoredSession,
+} from '../shared/auth-session'
 
 interface AuthState {
   token: string | null
   user: AuthUser | null
   restored: boolean
+  profileValidated: boolean
 }
 
-const storageKey = 'loanflow.auth'
-
-function readStoredSession(): AuthSession | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-
-  const rawSession = window.localStorage.getItem(storageKey)
-
-  if (!rawSession) {
-    return null
-  }
-
-  try {
-    return JSON.parse(rawSession) as AuthSession
-  } catch {
-    window.localStorage.removeItem(storageKey)
-    return null
-  }
-}
+let profileRequest: { token: string; promise: Promise<AuthUser | null> } | null = null
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
     token: null,
     user: null,
     restored: false,
+    profileValidated: false,
   }),
   getters: {
     isAuthenticated: (state) => Boolean(state.token && state.user),
@@ -49,45 +36,69 @@ export const useAuthStore = defineStore('auth', {
         return
       }
 
-      const session = readStoredSession()
+      const session = readStoredSession<AuthUser>()
       this.token = session?.token ?? null
       this.user = session?.user ?? null
       this.restored = true
+      this.profileValidated = false
     },
     persistSession() {
-      if (typeof window === 'undefined') {
-        return
-      }
-
       if (!this.token || !this.user) {
-        window.localStorage.removeItem(storageKey)
+        clearStoredSession()
         return
       }
 
-      window.localStorage.setItem(storageKey, JSON.stringify({ token: this.token, user: this.user }))
+      writeStoredSession({ token: this.token, user: this.user })
     },
     async login(payload: LoginPayload) {
       const session = await loginRequest(payload)
       this.token = session.token
       this.user = session.user
       this.restored = true
+      this.profileValidated = true
       this.persistSession()
       return session
     },
     async refreshProfile() {
-      if (!this.token) {
+      if (!this.token || !this.user) {
         return null
       }
 
-      const user = await getMe()
-      this.user = { ...this.user, ...user }
-      this.persistSession()
-      return user
+      if (this.profileValidated) {
+        return this.user
+      }
+
+      if (profileRequest?.token === this.token) {
+        return profileRequest.promise
+      }
+
+      const requestedToken = this.token
+      const promise = getMe()
+        .then((user) => {
+          if (this.token !== requestedToken) {
+            return null
+          }
+
+          this.user = { ...this.user, ...user }
+          this.profileValidated = true
+          this.persistSession()
+          return this.user
+        })
+        .finally(() => {
+          if (profileRequest?.promise === promise) {
+            profileRequest = null
+          }
+        })
+
+      profileRequest = { token: requestedToken, promise }
+      return promise
     },
     logout() {
       this.token = null
       this.user = null
       this.restored = true
+      this.profileValidated = false
+      profileRequest = null
       this.persistSession()
     },
   },

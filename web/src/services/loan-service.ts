@@ -1,7 +1,7 @@
 import { api } from './api'
 
 export type LoanStatus = 'pending_review' | 'auto_approved' | 'approved' | 'rejected' | 'active' | 'paid'
-export type InstallmentStatus = 'pending' | 'paid'
+export type InstallmentStatus = 'pending' | 'paid' | 'overdue'
 
 export interface Loan {
   id: string

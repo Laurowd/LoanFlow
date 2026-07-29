@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { onSessionInvalidated } from '../shared/auth-session'
 import { useAuthStore } from '../stores/auth-store'
 
 declare module 'vue-router' {
@@ -74,16 +75,45 @@ const router = createRouter({
   },
 })
 
-router.beforeEach((to) => {
+function loginDestination(redirect?: string) {
+  return {
+    name: 'login',
+    query: redirect ? { redirect } : undefined,
+  }
+}
+
+onSessionInvalidated(() => {
+  const auth = useAuthStore()
+  const currentRoute = router.currentRoute.value
+  const redirect = currentRoute.meta.requiresAuth ? currentRoute.fullPath : undefined
+
+  auth.logout()
+
+  if (currentRoute.name !== 'login' && currentRoute.meta.requiresAuth) {
+    void router.replace(loginDestination(redirect))
+  }
+})
+
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
   auth.restoreSession()
+
+  if (auth.isAuthenticated && !auth.profileValidated) {
+    try {
+      await auth.refreshProfile()
+    } catch {
+      if (!auth.isAuthenticated && to.meta.requiresAuth) {
+        return loginDestination(to.fullPath)
+      }
+    }
+  }
 
   if (to.meta.guestOnly && auth.isAuthenticated) {
     return auth.user?.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'user-dashboard' }
   }
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+    return loginDestination(to.fullPath)
   }
 
   if (to.meta.requiresAdmin && auth.user?.role !== 'admin') {

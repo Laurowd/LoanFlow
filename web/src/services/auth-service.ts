@@ -30,7 +30,6 @@ export interface RegisterPayload {
   cpf: string
   monthlyIncome: number
   creditScore: number
-  role?: UserRole
 }
 
 export async function login(payload: LoginPayload) {
