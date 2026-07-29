@@ -12,7 +12,7 @@ export class AuthService {
   constructor(private readonly userRepository = new UserRepository()) {}
 
   async login({ email, password }: LoginRequest) {
-    const user = await this.userRepository.findByEmail(email);
+    const user = await this.userRepository.findByEmail(email.trim().toLowerCase());
 
     if (!user) {
       throw new AppError('Invalid credentials', 401, 'INVALID_CREDENTIALS');

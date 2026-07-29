@@ -1,7 +1,6 @@
 ﻿import type { FastifyRequest, FastifyReply } from 'fastify';
 import { AuthService } from '../services/auth-service.js';
 import { AppError, toErrorPayload } from '../shared/errors.js';
-import { requiredString } from '../shared/validation.js';
 
 interface LoginBody {
   email: string;
@@ -13,10 +12,6 @@ export class AuthController {
 
   async login(request: FastifyRequest<{ Body: LoginBody }>, reply: FastifyReply) {
     const { email, password } = request.body;
-
-    if (!requiredString(email) || !requiredString(password)) {
-      return reply.status(400).send({ message: 'Required fields: email, password', code: 'INVALID_LOGIN_PAYLOAD' });
-    }
 
     try {
       const result = await this.authService.login({ email, password });

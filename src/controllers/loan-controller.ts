@@ -1,7 +1,6 @@
 ﻿import type { FastifyReply, FastifyRequest } from 'fastify';
 import { LoanService } from '../services/loan-service.js';
 import { AppError, toErrorPayload } from '../shared/errors.js';
-import { positiveInteger, positiveNumber, requiredString } from '../shared/validation.js';
 
 interface LoanBody {
   amount: number;
@@ -17,10 +16,6 @@ export class LoanController {
 
   async simulate(request: FastifyRequest<{ Body: LoanBody }>, reply: FastifyReply) {
     const { amount, installments } = request.body;
-
-    if (!positiveNumber(amount) || !positiveInteger(installments)) {
-      return reply.status(400).send({ message: 'Invalid loan simulation payload', code: 'INVALID_LOAN_PAYLOAD' });
-    }
 
     try {
       const result = await this.loanService.simulateLoan({
@@ -38,10 +33,6 @@ export class LoanController {
 
   async create(request: FastifyRequest<{ Body: LoanBody }>, reply: FastifyReply) {
     const { amount, installments } = request.body;
-
-    if (!positiveNumber(amount) || !positiveInteger(installments)) {
-      return reply.status(400).send({ message: 'Invalid loan request payload', code: 'INVALID_LOAN_PAYLOAD' });
-    }
 
     try {
       const result = await this.loanService.createLoan({
@@ -64,10 +55,6 @@ export class LoanController {
 
   async details(request: FastifyRequest<{ Params: LoanParams }>, reply: FastifyReply) {
     const { id } = request.params;
-
-    if (!requiredString(id)) {
-      return reply.status(400).send({ message: 'Loan id is required', code: 'LOAN_ID_REQUIRED' });
-    }
 
     try {
       const result = await this.loanService.getLoanDetails(id, request.user);

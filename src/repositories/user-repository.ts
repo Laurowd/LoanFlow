@@ -7,7 +7,7 @@ export interface CreateUserData {
   cpf: string;
   monthlyIncome: number;
   creditScore: number;
-  role?: 'user' | 'admin';
+  role: 'user' | 'admin';
 }
 
 export class UserRepository {
@@ -28,7 +28,7 @@ export class UserRepository {
         ${data.cpf},
         ${data.monthlyIncome},
         ${data.creditScore},
-        ${data.role ?? 'user'}
+        ${data.role}
       )
       RETURNING id, name, email, cpf, monthly_income, credit_score, role, created_at
     `;
@@ -39,6 +39,14 @@ export class UserRepository {
   async findByEmail(email: string) {
     const [user] = await sql`
       SELECT * FROM users WHERE email = ${email}
+    `;
+
+    return user;
+  }
+
+  async findByCpf(cpf: string) {
+    const [user] = await sql`
+      SELECT id FROM users WHERE cpf = ${cpf}
     `;
 
     return user;

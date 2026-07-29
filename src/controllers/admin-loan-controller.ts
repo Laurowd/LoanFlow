@@ -1,7 +1,6 @@
 ﻿import type { FastifyReply, FastifyRequest } from 'fastify';
 import { LoanService } from '../services/loan-service.js';
 import { AppError, toErrorPayload } from '../shared/errors.js';
-import { requiredString } from '../shared/validation.js';
 
 interface LoanParams {
   id: string;
@@ -46,12 +45,8 @@ export class AdminLoanController {
   async reject(request: FastifyRequest<{ Params: LoanParams; Body: RejectBody }>, reply: FastifyReply) {
     const { reason } = request.body;
 
-    if (!requiredString(reason)) {
-      return reply.status(400).send({ message: 'Rejection reason is required', code: 'REJECTION_REASON_REQUIRED' });
-    }
-
     try {
-      const loan = await this.loanService.rejectLoan(request.params.id, request.user.userId, reason);
+      const loan = await this.loanService.rejectLoan(request.params.id, request.user.userId, reason.trim());
       return reply.status(200).send({ loan });
     } catch (error) {
       const statusCode = error instanceof AppError ? error.statusCode : 500;

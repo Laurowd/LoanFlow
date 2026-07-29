@@ -1,40 +1,56 @@
 {
-    "name":  "loan-management-api",
-    "version":  "1.0.0",
-    "type":  "module",
-    "description":  "Mini fintech API for loan simulation, hybrid approval, installment tracking, and admin review.",
-    "main":  "dist/server.js",
-    "scripts":  {
-                    "dev":  "tsx watch src/server.ts",
-                    "build":  "tsc",
-                    "start":  "node dist/server.js",
-                    "db:create":  "tsx src/scripts/create-table.ts",
-                    "test":  "node --import tsx --test src/services/approval-service.test.ts src/database/db-config.test.ts"
-                },
-    "keywords":  [
-                     "fastify",
-                     "typescript",
-                     "postgresql",
-                     "fintech",
-                     "loan-management",
-                     "jwt-auth"
-                 ],
-    "author":  "Lauro",
-    "license":  "ISC",
-    "dependencies":  {
-                         "ajv":  "^8.17.1",
-                         "ajv-errors":  "^3.0.0",
-                         "bcrypt":  "^6.0.0",
-                         "dotenv":  "^17.2.4",
-                         "fastify":  "^5.7.4",
-                         "jsonwebtoken":  "^9.0.3",
-                         "postgres":  "^3.4.8"
-                     },
-    "devDependencies":  {
-                            "@types/bcrypt":  "^6.0.0",
-                            "@types/jsonwebtoken":  "^9.0.10",
-                            "@types/node":  "^25.2.2",
-                            "tsx":  "^4.21.0",
-                            "typescript":  "^5.9.3"
-                        }
+    "name": "loan-management-api",
+    "version": "1.0.0",
+    "type": "module",
+    "description": "Mini fintech API for loan simulation, hybrid approval, installment tracking, and admin review.",
+    "main": "dist/server.js",
+    "scripts": {
+        "dev": "tsx watch src/server.ts",
+        "build": "tsc",
+        "start": "node dist/server.js",
+        "db:up": "docker compose up -d --wait database",
+        "db:down": "docker compose down",
+        "db:create": "prisma migrate deploy",
+        "db:migrate": "prisma migrate dev",
+        "db:deploy": "prisma migrate deploy",
+        "db:status": "prisma migrate status",
+        "db:validate": "prisma validate",
+        "db:reset": "tsx src/scripts/reset-database.ts",
+        "db:seed": "tsx src/scripts/seed-demo.ts",
+        "test": "node --import tsx --test src/services/approval-service.test.ts src/services/user-service.test.ts src/services/loan-service.test.ts src/services/payment-service.test.ts src/services/demo-seed-service.test.ts src/config/demo-config.test.ts src/config/database-reset.test.ts src/database/db-config.test.ts src/routes/validation.test.ts src/scripts/check-e2e-port.test.ts",
+        "web:dev:e2e": "npm --prefix web run dev -- --mode test --host 127.0.0.1 --port 5173 --strictPort",
+        "cy:open": "cypress open",
+        "cy:run": "cypress run",
+        "pretest:e2e": "tsx src/scripts/check-e2e-port.ts 127.0.0.1 5173",
+        "test:e2e": "start-server-and-test web:dev:e2e http://127.0.0.1:5173 cy:run"
+    },
+    "keywords": [
+        "fastify",
+        "typescript",
+        "postgresql",
+        "fintech",
+        "loan-management",
+        "jwt-auth"
+    ],
+    "author": "Lauro",
+    "license": "ISC",
+    "dependencies": {
+        "ajv": "^8.20.0",
+        "ajv-errors": "^3.0.0",
+        "bcrypt": "^6.0.0",
+        "dotenv": "^17.2.4",
+        "fastify": "^5.10.0",
+        "jsonwebtoken": "^9.0.3",
+        "postgres": "^3.4.8"
+    },
+    "devDependencies": {
+        "@types/bcrypt": "^6.0.0",
+        "@types/jsonwebtoken": "^9.0.10",
+        "@types/node": "^25.2.2",
+        "cypress": "^15.16.0",
+        "prisma": "^7.9.1",
+        "start-server-and-test": "^2.1.2",
+        "tsx": "^4.23.1",
+        "typescript": "^5.9.3"
+    }
 }
