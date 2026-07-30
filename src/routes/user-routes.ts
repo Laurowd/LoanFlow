@@ -5,6 +5,10 @@ import {
   createSchemaErrorFormatter,
   createUserBodySchema,
 } from '../shared/validation.js';
+import {
+  bearerSecurity,
+  openApiRefs,
+} from '../shared/openapi.js';
 
 interface CreateUserBody {
   name: string;
@@ -22,7 +26,18 @@ export async function userRoutes(app: FastifyInstance) {
     '/users',
     {
       schema: {
+        tags: ['Usuários'],
+        summary: 'Cadastrar cliente',
+        description:
+          'Cria uma conta com papel de cliente. O cadastro público nunca concede acesso administrativo.',
+        operationId: 'createUser',
         body: createUserBodySchema,
+        response: {
+          201: openApiRefs.userResponse,
+          400: openApiRefs.apiError,
+          409: openApiRefs.apiError,
+          500: openApiRefs.apiError,
+        },
       },
       schemaErrorFormatter: createSchemaErrorFormatter({
         message: 'Invalid user payload',
@@ -34,7 +49,26 @@ export async function userRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get('/me', { preHandler: authMiddleware }, async (request, reply) => {
-    return await userController.me(request, reply);
-  });
+  app.get(
+    '/me',
+    {
+      preHandler: authMiddleware,
+      schema: {
+        tags: ['Usuários'],
+        summary: 'Consultar perfil autenticado',
+        description: 'Retorna os dados públicos da conta representada pelo JWT.',
+        operationId: 'getCurrentUser',
+        security: bearerSecurity,
+        response: {
+          200: openApiRefs.userResponse,
+          401: openApiRefs.apiError,
+          404: openApiRefs.apiError,
+          500: openApiRefs.apiError,
+        },
+      },
+    },
+    async (request, reply) => {
+      return await userController.me(request, reply);
+    },
+  );
 }

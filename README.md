@@ -35,6 +35,7 @@ Quando algum critério não é atendido, a proposta recebe o status `pending_rev
 ### Backend
 
 - Node.js, TypeScript e Fastify;
+- OpenAPI 3.0 e Swagger UI;
 - PostgreSQL com `postgres.js` e migrations versionadas pelo Prisma;
 - JWT e bcrypt;
 - testes com `node:test`.
@@ -128,6 +129,30 @@ Abra:
 ```text
 http://localhost:5173
 ```
+
+## Swagger e OpenAPI
+
+Com a API em execução, a documentação interativa fica disponível em:
+
+```text
+http://localhost:3333/docs
+```
+
+O contrato também pode ser consumido diretamente:
+
+```text
+http://localhost:3333/docs/json
+http://localhost:3333/docs/yaml
+```
+
+Para testar rotas protegidas:
+
+1. execute `POST /auth/login`;
+2. copie o valor de `token` da resposta;
+3. clique em **Authorize** no Swagger UI;
+4. informe somente o token JWT, sem adicionar o prefixo `Bearer`.
+
+O documento descreve bodies, parâmetros, filtros, respostas, erros e autenticação de todas as rotas. Os endpoints de documentação são públicos neste MVP; restrinja-os no proxy ou por autenticação antes de expor uma implantação real.
 
 ## Migrations com Prisma
 
@@ -329,6 +354,7 @@ Os testes Cypress interceptam as respostas da API. Eles validam cadastro, autent
 - cadastro público sempre persistido como `user`;
 - verificação de propriedade antes de expor empréstimos e parcelas;
 - validação runtime de bodies, parâmetros e filtros;
+- contrato OpenAPI gerado a partir dos schemas usados pelo Fastify;
 - limites de valor e quantidade de parcelas;
 - decisões administrativas atômicas;
 - pagamentos idempotentes por parcela;

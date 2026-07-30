@@ -8,6 +8,10 @@ import {
   rejectLoanBodySchema,
   uuidParamsSchema,
 } from '../shared/validation.js';
+import {
+  bearerSecurity,
+  openApiRefs,
+} from '../shared/openapi.js';
 
 interface LoanParams {
   id: string;
@@ -35,7 +39,20 @@ export async function adminLoanRoutes(app: FastifyInstance) {
     {
       preHandler: adminPreHandlers,
       schema: {
+        tags: ['Administração'],
+        summary: 'Listar propostas',
+        description:
+          'Lista todas as propostas para operação administrativa, com filtro opcional por status.',
+        operationId: 'listAdminLoans',
+        security: bearerSecurity,
         querystring: adminLoanListQuerySchema,
+        response: {
+          200: openApiRefs.loanListResponse,
+          400: openApiRefs.apiError,
+          401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
+          500: openApiRefs.apiError,
+        },
       },
       schemaErrorFormatter: createSchemaErrorFormatter({
         message: 'Invalid loan status filter',
@@ -52,7 +69,21 @@ export async function adminLoanRoutes(app: FastifyInstance) {
     {
       preHandler: adminPreHandlers,
       schema: {
+        tags: ['Administração'],
+        summary: 'Consultar proposta',
+        description:
+          'Retorna os dados do cliente, da proposta e do cronograma para análise.',
+        operationId: 'getAdminLoan',
+        security: bearerSecurity,
         params: uuidParamsSchema,
+        response: {
+          200: openApiRefs.loanDetailsResponse,
+          400: openApiRefs.apiError,
+          401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
+          404: openApiRefs.apiError,
+          500: openApiRefs.apiError,
+        },
       },
       schemaErrorFormatter: loanIdErrorFormatter,
     },
@@ -66,7 +97,21 @@ export async function adminLoanRoutes(app: FastifyInstance) {
     {
       preHandler: adminPreHandlers,
       schema: {
+        tags: ['Administração'],
+        summary: 'Aprovar proposta',
+        description:
+          'Aprova atomicamente uma proposta pendente e cria seu cronograma de parcelas.',
+        operationId: 'approveLoan',
+        security: bearerSecurity,
         params: uuidParamsSchema,
+        response: {
+          200: openApiRefs.loanDetailsResponse,
+          400: openApiRefs.apiError,
+          401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
+          404: openApiRefs.apiError,
+          500: openApiRefs.apiError,
+        },
       },
       schemaErrorFormatter: loanIdErrorFormatter,
     },
@@ -80,8 +125,22 @@ export async function adminLoanRoutes(app: FastifyInstance) {
     {
       preHandler: adminPreHandlers,
       schema: {
+        tags: ['Administração'],
+        summary: 'Rejeitar proposta',
+        description:
+          'Rejeita uma proposta pendente e registra a justificativa administrativa.',
+        operationId: 'rejectLoan',
+        security: bearerSecurity,
         params: uuidParamsSchema,
         body: rejectLoanBodySchema,
+        response: {
+          200: openApiRefs.loanResponse,
+          400: openApiRefs.apiError,
+          401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
+          404: openApiRefs.apiError,
+          500: openApiRefs.apiError,
+        },
       },
       schemaErrorFormatter: createSchemaErrorFormatter(
         {

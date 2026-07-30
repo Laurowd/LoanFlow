@@ -4,6 +4,7 @@ import {
   createSchemaErrorFormatter,
   loginBodySchema,
 } from '../shared/validation.js';
+import { openApiRefs } from '../shared/openapi.js';
 
 interface LoginBody {
   email: string;
@@ -17,7 +18,18 @@ export async function authRoutes(app: FastifyInstance) {
     '/auth/login',
     {
       schema: {
+        tags: ['Autenticação'],
+        summary: 'Autenticar usuário',
+        description:
+          'Valida e-mail e senha e retorna um JWT com validade de sete dias.',
+        operationId: 'login',
         body: loginBodySchema,
+        response: {
+          200: openApiRefs.loginResponse,
+          400: openApiRefs.apiError,
+          401: openApiRefs.apiError,
+          500: openApiRefs.apiError,
+        },
       },
       schemaErrorFormatter: createSchemaErrorFormatter({
         message: 'Required fields: email, password',

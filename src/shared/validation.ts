@@ -40,6 +40,7 @@ const cpfPattern = '^(?:\\d{11}|\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2})$';
 
 export const loginBodySchema = {
   type: 'object',
+  title: 'Credenciais de acesso',
   additionalProperties: false,
   required: ['email', 'password'],
   properties: {
@@ -47,17 +48,23 @@ export const loginBodySchema = {
       type: 'string',
       format: 'email',
       maxLength: validationLimits.email.maxLength,
+      description: 'E-mail normalizado da conta.',
+      example: 'cliente@example.com',
     },
     password: {
       type: 'string',
       minLength: validationLimits.password.minLength,
       maxLength: validationLimits.password.maxLength,
+      description: 'Senha cadastrada pelo usuário.',
+      example: 'SenhaSegura123',
+      writeOnly: true,
     },
   },
 } as const;
 
 export const createUserBodySchema = {
   type: 'object',
+  title: 'Cadastro de cliente',
   additionalProperties: false,
   required: ['name', 'email', 'password', 'cpf', 'monthlyIncome', 'creditScore'],
   properties: {
@@ -66,38 +73,52 @@ export const createUserBodySchema = {
       minLength: validationLimits.name.minLength,
       maxLength: validationLimits.name.maxLength,
       pattern: nonBlankPattern,
+      description: 'Nome completo do cliente.',
+      example: 'Cliente LoanFlow',
     },
     email: {
       type: 'string',
       format: 'email',
       maxLength: validationLimits.email.maxLength,
+      description: 'E-mail único usado para autenticação.',
+      example: 'cliente@example.com',
     },
     password: {
       type: 'string',
       minLength: validationLimits.password.minLength,
       maxLength: validationLimits.password.maxLength,
+      description: 'Senha entre 6 e 72 caracteres.',
+      example: 'SenhaSegura123',
+      writeOnly: true,
     },
     cpf: {
       type: 'string',
       minLength: 11,
       maxLength: 14,
       pattern: cpfPattern,
+      description: 'CPF com 11 dígitos, com ou sem pontuação.',
+      example: '123.456.789-01',
     },
     monthlyIncome: {
       type: 'number',
       exclusiveMinimum: validationLimits.monthlyIncome.exclusiveMinimum,
       maximum: validationLimits.monthlyIncome.maximum,
+      description: 'Renda mensal simulada em reais.',
+      example: 5500,
     },
     creditScore: {
       type: 'integer',
       minimum: validationLimits.creditScore.minimum,
       maximum: validationLimits.creditScore.maximum,
+      description: 'Score de crédito simulado entre 1 e 1000.',
+      example: 720,
     },
   },
 } as const;
 
 export const loanBodySchema = {
   type: 'object',
+  title: 'Condições do empréstimo',
   additionalProperties: false,
   required: ['amount', 'installments'],
   properties: {
@@ -105,11 +126,15 @@ export const loanBodySchema = {
       type: 'number',
       minimum: validationLimits.loanAmount.minimum,
       maximum: validationLimits.loanAmount.maximum,
+      description: 'Valor solicitado em reais.',
+      example: 3500,
     },
     installments: {
       type: 'integer',
       minimum: validationLimits.installments.minimum,
       maximum: validationLimits.installments.maximum,
+      description: 'Quantidade inteira de parcelas mensais.',
+      example: 8,
     },
   },
 } as const;
@@ -122,6 +147,8 @@ export const uuidParamsSchema = {
     id: {
       type: 'string',
       format: 'uuid',
+      description: 'Identificador UUID do recurso.',
+      example: '00000000-0000-4000-8000-000000000000',
     },
   },
 } as const;
@@ -133,6 +160,8 @@ export const adminLoanListQuerySchema = {
     status: {
       type: 'string',
       enum: ['pending_review', 'auto_approved', 'approved', 'rejected', 'active', 'paid'],
+      description: 'Filtra propostas pela situação atual.',
+      example: 'pending_review',
     },
   },
 } as const;
@@ -147,6 +176,8 @@ export const rejectLoanBodySchema = {
       minLength: validationLimits.rejectionReason.minLength,
       maxLength: validationLimits.rejectionReason.maxLength,
       pattern: nonBlankPattern,
+      description: 'Justificativa administrativa para a rejeição.',
+      example: 'Renda insuficiente para o valor solicitado.',
     },
   },
 } as const;

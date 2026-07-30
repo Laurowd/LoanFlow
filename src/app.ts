@@ -4,10 +4,12 @@ import Fastify, {
 } from 'fastify';
 import { adminLoanRoutes } from './routes/admin-loan-routes.js';
 import { authRoutes } from './routes/auth-routes.js';
+import { healthRoutes } from './routes/health-routes.js';
 import { loanRoutes } from './routes/loan-routes.js';
 import { paymentRoutes } from './routes/payment-routes.js';
 import { userRoutes } from './routes/user-routes.js';
 import { AppError, toErrorPayload } from './shared/errors.js';
+import { registerOpenApi } from './shared/openapi.js';
 
 interface BuildAppOptions {
   logger?: boolean;
@@ -31,6 +33,12 @@ export function buildApp({ logger = true }: BuildAppOptions = {}): FastifyInstan
         coerceTypes: false,
         removeAdditional: false,
         useDefaults: false,
+      },
+      onCreate(ajv) {
+        ajv.addKeyword({
+          keyword: 'example',
+          valid: true,
+        });
       },
     },
   });
@@ -75,15 +83,14 @@ export function buildApp({ logger = true }: BuildAppOptions = {}): FastifyInstan
     return reply.status(500).send(toErrorPayload(error));
   });
 
+  registerOpenApi(app);
+
+  app.register(healthRoutes);
   app.register(authRoutes);
   app.register(userRoutes);
   app.register(loanRoutes);
   app.register(adminLoanRoutes);
   app.register(paymentRoutes);
-
-  app.get('/', async () => {
-    return { status: 'ok', name: 'LoanFlow API' };
-  });
 
   return app;
 }
