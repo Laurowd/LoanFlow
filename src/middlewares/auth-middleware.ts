@@ -1,37 +1,72 @@
-﻿import jwt from 'jsonwebtoken';
 import type { FastifyRequest, FastifyReply } from 'fastify';
+import { SecurityConfigurationError, validateJwtSecret } from '../config/security-config.js';
+import { UserRepository, type UserRole } from '../repositories/user-repository.js';
+import { verifyAccessToken } from '../shared/access-token.js';
 
-export async function authMiddleware(request: FastifyRequest, reply: FastifyReply) {
-  const authHeader = request.headers.authorization;
+interface CurrentUser {
+  id: string;
+  role: UserRole;
+}
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return reply.status(401).send({ message: 'Token not provided', code: 'TOKEN_NOT_PROVIDED' });
-  }
+export interface CurrentUserRepository {
+  findById(id: string): Promise<CurrentUser | undefined>;
+}
 
-  const token = authHeader.split(' ')[1];
-  const secret = process.env.JWT_SECRET;
+interface AuthMiddlewareDependencies {
+  userRepository?: CurrentUserRepository;
+  getJwtSecret?: () => string | undefined;
+}
 
-  if (!token) {
-    return reply.status(401).send({ message: 'Token not provided', code: 'TOKEN_NOT_PROVIDED' });
-  }
+function bearerToken(authorization: string | undefined) {
+  return authorization?.match(/^Bearer ([^\s]+)$/)?.[1] ?? null;
+}
 
-  if (!secret) {
-    return reply
-      .status(500)
-      .send({ message: 'JWT secret not configured', code: 'JWT_SECRET_MISSING' });
-  }
+function isCurrentUser(user: CurrentUser | undefined, subject: string): user is CurrentUser {
+  return user?.id === subject && (user.role === 'user' || user.role === 'admin');
+}
 
-  try {
-    const decoded = jwt.verify(token, secret) as unknown as {
-      userId: string;
-      role: 'user' | 'admin';
-    };
+export function createAuthMiddleware({
+  userRepository = new UserRepository(),
+  getJwtSecret = () => process.env.JWT_SECRET,
+}: AuthMiddlewareDependencies = {}) {
+  return async function authenticate(request: FastifyRequest, reply: FastifyReply) {
+    const token = bearerToken(request.headers.authorization);
+
+    if (!token) {
+      return reply.status(401).send({ message: 'Token not provided', code: 'TOKEN_NOT_PROVIDED' });
+    }
+
+    let secret: string;
+
+    try {
+      secret = validateJwtSecret(getJwtSecret());
+    } catch (error) {
+      if (error instanceof SecurityConfigurationError) {
+        return reply.status(500).send({ message: error.message, code: error.code });
+      }
+
+      throw error;
+    }
+
+    let subject: string;
+
+    try {
+      subject = verifyAccessToken(token, secret).subject;
+    } catch {
+      return reply.status(401).send({ message: 'Invalid or expired token', code: 'TOKEN_INVALID' });
+    }
+
+    const currentUser = await userRepository.findById(subject);
+
+    if (!isCurrentUser(currentUser, subject)) {
+      return reply.status(401).send({ message: 'Invalid or expired token', code: 'TOKEN_INVALID' });
+    }
 
     request.user = {
-      userId: decoded.userId,
-      role: decoded.role,
+      userId: currentUser.id,
+      role: currentUser.role,
     };
-  } catch {
-    return reply.status(401).send({ message: 'Invalid or expired token', code: 'TOKEN_INVALID' });
-  }
+  };
 }
+
+export const authMiddleware = createAuthMiddleware();

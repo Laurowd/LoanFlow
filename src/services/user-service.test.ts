@@ -47,7 +47,7 @@ function expectConflict(code: string) {
   };
 }
 
-test('rejects an email that is already registered', async () => {
+test('uses the same public conflict for an email that is already registered', async () => {
   const service = new UserService(
     repository({
       async findByEmail() {
@@ -56,10 +56,10 @@ test('rejects an email that is already registered', async () => {
     }),
   );
 
-  await assert.rejects(service.createUser(request), expectConflict('EMAIL_ALREADY_REGISTERED'));
+  await assert.rejects(service.createUser(request), expectConflict('USER_ALREADY_REGISTERED'));
 });
 
-test('rejects a CPF that is already registered', async () => {
+test('uses the same public conflict for a CPF that is already registered', async () => {
   const service = new UserService(
     repository({
       async findByCpf() {
@@ -68,7 +68,7 @@ test('rejects a CPF that is already registered', async () => {
     }),
   );
 
-  await assert.rejects(service.createUser(request), expectConflict('CPF_ALREADY_REGISTERED'));
+  await assert.rejects(service.createUser(request), expectConflict('USER_ALREADY_REGISTERED'));
 });
 
 test('maps a concurrent CPF unique violation to a conflict', async () => {
@@ -83,7 +83,7 @@ test('maps a concurrent CPF unique violation to a conflict', async () => {
     }),
   );
 
-  await assert.rejects(service.createUser(request), expectConflict('CPF_ALREADY_REGISTERED'));
+  await assert.rejects(service.createUser(request), expectConflict('USER_ALREADY_REGISTERED'));
 });
 
 test('normalizes email and CPF before persistence', async () => {
@@ -122,4 +122,37 @@ test('always persists public registrations as users even when role admin is inje
   await service.createUser(maliciousRequest);
 
   assert.equal(persisted?.role, 'user');
+});
+
+test('rejects values that become invalid after normalization', async () => {
+  const service = new UserService(repository());
+
+  await assert.rejects(
+    service.createUser({ ...request, name: ' a ' }),
+    (error: unknown) =>
+      error instanceof AppError &&
+      error.statusCode === 400 &&
+      error.code === 'INVALID_USER_PAYLOAD',
+  );
+});
+
+test('rejects passwords beyond the bcrypt UTF-8 byte limit', async () => {
+  let repositoryCalls = 0;
+  const service = new UserService(
+    repository({
+      async findByEmail() {
+        repositoryCalls += 1;
+        return undefined;
+      },
+    }),
+  );
+
+  await assert.rejects(
+    service.createUser({ ...request, password: `${'😀'.repeat(18)}A` }),
+    (error: unknown) =>
+      error instanceof AppError &&
+      error.statusCode === 400 &&
+      error.code === 'INVALID_USER_PAYLOAD',
+  );
+  assert.equal(repositoryCalls, 0);
 });

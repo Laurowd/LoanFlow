@@ -14,16 +14,23 @@ export async function authRoutes(app: FastifyInstance) {
   app.post<{ Body: LoginBody }>(
     '/auth/login',
     {
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: '1 minute',
+        },
+      },
       schema: {
         tags: ['Autenticação'],
         summary: 'Autenticar usuário',
-        description: 'Valida e-mail e senha e retorna um JWT com validade de sete dias.',
+        description: 'Valida e-mail e senha e retorna um JWT com validade de uma hora.',
         operationId: 'login',
         body: loginBodySchema,
         response: {
           200: openApiRefs.loginResponse,
           400: openApiRefs.apiError,
           401: openApiRefs.apiError,
+          429: openApiRefs.apiError,
           500: openApiRefs.apiError,
         },
       },

@@ -19,6 +19,12 @@ export async function userRoutes(app: FastifyInstance) {
   app.post<{ Body: CreateUserBody }>(
     '/users',
     {
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: '1 hour',
+        },
+      },
       schema: {
         tags: ['Usuários'],
         summary: 'Cadastrar cliente',
@@ -30,6 +36,7 @@ export async function userRoutes(app: FastifyInstance) {
           201: openApiRefs.userResponse,
           400: openApiRefs.apiError,
           409: openApiRefs.apiError,
+          429: openApiRefs.apiError,
           500: openApiRefs.apiError,
         },
       },

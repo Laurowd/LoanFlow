@@ -1,6 +1,8 @@
 ﻿import bcrypt from 'bcrypt';
 import { UserRepository, type CreateUserData } from '../repositories/user-repository.js';
 import { AppError } from '../shared/errors.js';
+import { isBcryptPasswordLengthSupported } from '../shared/password.js';
+import { validationLimits } from '../shared/validation.js';
 
 export interface CreateUserRequest {
   name: string;
@@ -20,8 +22,6 @@ interface UserRepositoryContract {
 
 interface DatabaseError {
   code?: unknown;
-  constraint?: unknown;
-  constraint_name?: unknown;
 }
 
 function uniqueUserConflict(error: unknown) {
@@ -29,46 +29,45 @@ function uniqueUserConflict(error: unknown) {
     return null;
   }
 
-  const databaseError = error as DatabaseError;
-  const constraint = String(
-    databaseError.constraint_name ?? databaseError.constraint ?? '',
-  ).toLowerCase();
+  return new AppError('Account already registered', 409, 'USER_ALREADY_REGISTERED');
+}
 
-  if (constraint.includes('cpf')) {
-    return new AppError('CPF already registered', 409, 'CPF_ALREADY_REGISTERED');
-  }
-
-  if (constraint.includes('email')) {
-    return new AppError('Email already registered', 409, 'EMAIL_ALREADY_REGISTERED');
-  }
-
-  return new AppError('User already registered', 409, 'USER_ALREADY_REGISTERED');
+function codePointLength(value: string) {
+  return [...value].length;
 }
 
 export class UserService {
   constructor(private readonly userRepository: UserRepositoryContract = new UserRepository()) {}
 
   async createUser(data: CreateUserRequest) {
+    const name = data.name.trim();
     const email = data.email.trim().toLowerCase();
     const cpf = data.cpf.replace(/\D/g, '');
+    const validNormalizedInput =
+      codePointLength(name) >= validationLimits.name.minLength &&
+      codePointLength(name) <= validationLimits.name.maxLength &&
+      cpf.length === 11 &&
+      data.password.length >= validationLimits.password.minLength &&
+      isBcryptPasswordLengthSupported(data.password);
+
+    if (!validNormalizedInput) {
+      throw new AppError('Invalid user payload', 400, 'INVALID_USER_PAYLOAD');
+    }
+
     const [existingEmail, existingCpf] = await Promise.all([
       this.userRepository.findByEmail(email),
       this.userRepository.findByCpf(cpf),
     ]);
 
-    if (existingEmail) {
-      throw new AppError('Email already registered', 409, 'EMAIL_ALREADY_REGISTERED');
-    }
-
-    if (existingCpf) {
-      throw new AppError('CPF already registered', 409, 'CPF_ALREADY_REGISTERED');
+    if (existingEmail || existingCpf) {
+      throw new AppError('Account already registered', 409, 'USER_ALREADY_REGISTERED');
     }
 
     const passwordHash = await bcrypt.hash(data.password, 10);
 
     try {
       return await this.userRepository.create({
-        name: data.name.trim(),
+        name,
         email,
         passwordHash,
         cpf,

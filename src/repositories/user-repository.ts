@@ -1,5 +1,22 @@
 ﻿import { sql } from '../database/db.js';
 
+export type UserRole = 'user' | 'admin';
+
+export interface UserRecord {
+  id: string;
+  name: string;
+  email: string;
+  cpf: string;
+  monthly_income: number | string;
+  credit_score: number;
+  role: UserRole;
+  created_at: Date | string;
+}
+
+export interface AuthenticationUserRecord extends UserRecord {
+  password_hash: string;
+}
+
 export interface CreateUserData {
   name: string;
   email: string;
@@ -7,11 +24,11 @@ export interface CreateUserData {
   cpf: string;
   monthlyIncome: number;
   creditScore: number;
-  role: 'user' | 'admin';
+  role: UserRole;
 }
 
 export class UserRepository {
-  async create(data: CreateUserData) {
+  async create(data: CreateUserData): Promise<UserRecord> {
     const [user] = await sql`
       INSERT INTO users (
         name,
@@ -33,15 +50,15 @@ export class UserRepository {
       RETURNING id, name, email, cpf, monthly_income, credit_score, role, created_at
     `;
 
-    return user;
+    return user as UserRecord;
   }
 
-  async findByEmail(email: string) {
+  async findByEmail(email: string): Promise<AuthenticationUserRecord | undefined> {
     const [user] = await sql`
       SELECT * FROM users WHERE email = ${email}
     `;
 
-    return user;
+    return user as AuthenticationUserRecord | undefined;
   }
 
   async findByCpf(cpf: string) {
@@ -52,13 +69,13 @@ export class UserRepository {
     return user;
   }
 
-  async findById(id: string) {
+  async findById(id: string): Promise<UserRecord | undefined> {
     const [user] = await sql`
       SELECT id, name, email, cpf, monthly_income, credit_score, role, created_at
       FROM users
       WHERE id = ${id}
     `;
 
-    return user;
+    return user as UserRecord | undefined;
   }
 }
