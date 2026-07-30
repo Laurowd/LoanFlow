@@ -1,10 +1,16 @@
 import { readDemoSeedConfig } from '../config/demo-config.js';
+import { assertDemoSeedAllowed } from '../config/demo-seed-target.js';
 import { sql } from '../database/db.js';
+import { DemoSeedRepository, type DemoSeedSql } from '../repositories/demo-seed-repository.js';
 import { DemoSeedService } from '../services/demo-seed-service.js';
 
 async function seedDemo() {
   const config = readDemoSeedConfig();
-  const result = await new DemoSeedService().seed(config);
+  assertDemoSeedAllowed(process.env.DATABASE_URL, process.env.ALLOW_DEMO_SEED, config);
+  const result = await sql.begin(async (transaction) => {
+    const repository = new DemoSeedRepository(transaction as unknown as DemoSeedSql);
+    return await new DemoSeedService(repository).seed(config);
+  });
 
   console.log('LoanFlow demo data provisioned successfully.');
   console.log(`Client account: ${result.user.email}`);

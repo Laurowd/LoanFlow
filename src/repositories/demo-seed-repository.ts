@@ -1,5 +1,10 @@
 import { sql } from '../database/db.js';
 
+export type DemoSeedSql = (
+  template: TemplateStringsArray,
+  ...parameters: readonly unknown[]
+) => Promise<Array<Record<string, unknown>>>;
+
 export interface DemoUserData {
   name: string;
   email: string;
@@ -35,8 +40,10 @@ export interface SeededRecord {
 }
 
 export class DemoSeedRepository {
+  constructor(private readonly database: DemoSeedSql = sql as unknown as DemoSeedSql) {}
+
   async upsertUser(data: DemoUserData): Promise<SeededRecord> {
-    const [user] = await sql`
+    const [user] = await this.database`
       INSERT INTO users (
         name,
         email,
@@ -55,24 +62,27 @@ export class DemoSeedRepository {
         ${data.role}
       )
       ON CONFLICT (cpf) DO UPDATE SET
-        name = EXCLUDED.name,
-        email = EXCLUDED.email,
         password_hash = EXCLUDED.password_hash,
         monthly_income = EXCLUDED.monthly_income,
         credit_score = EXCLUDED.credit_score,
         role = EXCLUDED.role
+      WHERE users.name = EXCLUDED.name
+        AND users.email = EXCLUDED.email
       RETURNING id
     `;
 
     if (!user) {
-      throw new Error(`Failed to provision demo account for ${data.email}.`);
+      throw new Error(
+        `Refusing to overwrite the existing account that owns demo CPF ${data.cpf}. ` +
+          'Its immutable demo identity does not match the configured account.',
+      );
     }
 
     return { id: String(user.id) };
   }
 
   async upsertLoan(data: DemoLoanData): Promise<SeededRecord> {
-    await sql`
+    await this.database`
       INSERT INTO loans (
         id,
         user_id,
@@ -101,7 +111,7 @@ export class DemoSeedRepository {
   }
 
   async upsertInstallment(data: DemoInstallmentData): Promise<void> {
-    await sql`
+    await this.database`
       INSERT INTO loan_installments (
         loan_id,
         installment_number,

@@ -23,6 +23,11 @@ function memoryRepository() {
   const repository: DemoSeedRepositoryContract = {
     async upsertUser(data) {
       const current = users.get(data.cpf);
+
+      if (current && (current.email !== data.email || current.name !== data.name)) {
+        throw new Error('Refusing to overwrite an account with a different demo identity.');
+      }
+
       const record = { ...data, id: current?.id ?? `user-${users.size + 1}` };
       users.set(data.cpf, record);
       return { id: record.id };
@@ -88,21 +93,24 @@ test('can run repeatedly without duplicating demo records', async () => {
   assert.equal(memory.installments.size, 6);
 });
 
-test('updates configurable demo e-mails without duplicating the stable accounts', async () => {
+test('refuses to repurpose a stable demo CPF for a different identity', async () => {
   const memory = memoryRepository();
   const service = new DemoSeedService(memory.repository, async (password) => `bcrypt:${password}`);
 
   await service.seed(config);
-  await service.seed({ ...config, userEmail: 'novo-cliente@loanflow.demo' });
+  await assert.rejects(
+    () => service.seed({ ...config, userEmail: 'novo-cliente@loanflow.demo' }),
+    /Refusing to overwrite/,
+  );
 
   assert.equal(memory.users.size, 2);
   assert.equal(
     [...memory.users.values()].some((user) => user.email === 'novo-cliente@loanflow.demo'),
-    true,
+    false,
   );
   assert.equal(
     [...memory.users.values()].some((user) => user.email === config.userEmail),
-    false,
+    true,
   );
 });
 
