@@ -12,6 +12,11 @@ const timestampSchema = {
   format: 'date-time',
 } as const;
 
+const dateSchema = {
+  type: 'string',
+  format: 'date',
+} as const;
+
 const decimalStringSchema = {
   type: 'string',
   description: 'Valor decimal retornado pelo PostgreSQL.',
@@ -146,7 +151,7 @@ const schemas = [
     properties: {
       token: {
         type: 'string',
-        description: 'JWT válido por sete dias.',
+        description: 'JWT válido por uma hora.',
         example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
       },
       user: {
@@ -290,7 +295,7 @@ const schemas = [
       },
       user_cpf: {
         type: 'string',
-        description: 'Disponível na consulta de detalhe.',
+        description: 'Disponível nas consultas administrativas e de detalhe.',
       },
       user_monthly_income: {
         ...decimalStringSchema,
@@ -323,7 +328,7 @@ const schemas = [
         type: 'integer',
         example: 1,
       },
-      due_date: timestampSchema,
+      due_date: dateSchema,
       amount: {
         ...decimalStringSchema,
         example: '459.38',
@@ -357,13 +362,17 @@ const schemas = [
     $id: 'LoanListResponse',
     type: 'object',
     additionalProperties: false,
-    required: ['loans'],
+    required: ['loans', 'nextCursor'],
     properties: {
       loans: {
         type: 'array',
         items: {
           $ref: 'Loan#',
         },
+      },
+      nextCursor: {
+        ...nullableUuidSchema,
+        description: 'Cursor da próxima página; nulo quando não houver mais resultados.',
       },
     },
   },
@@ -388,7 +397,7 @@ const schemas = [
     $id: 'LoanCreationResponse',
     type: 'object',
     additionalProperties: false,
-    required: ['loan', 'installments', 'decision'],
+    required: ['loan', 'installments', 'decision', 'replayed'],
     properties: {
       loan: {
         $ref: 'Loan#',
@@ -401,6 +410,11 @@ const schemas = [
       },
       decision: {
         $ref: 'ApprovalDecision#',
+      },
+      replayed: {
+        type: 'boolean',
+        description: 'Indica que a resposta reutilizou uma solicitação idempotente já persistida.',
+        example: false,
       },
     },
   },

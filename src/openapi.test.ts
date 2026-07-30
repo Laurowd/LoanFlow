@@ -42,6 +42,9 @@ test('serves a complete OpenAPI document', async () => {
     bearerFormat: 'JWT',
     description: 'Informe o token retornado por POST /auth/login.',
   });
+  assert.equal(document.components.schemas.Installment.properties.due_date.format, 'date');
+  assert.deepEqual(document.components.schemas.LoanListResponse.required, ['loans', 'nextCursor']);
+  assert.equal(document.components.schemas.LoanListResponse.properties.nextCursor.nullable, true);
 
   const operationIds = new Set<string>();
 
@@ -75,6 +78,41 @@ test('documents public and bearer-protected operations correctly', async () => {
       bearerAuth: [],
     },
   ]);
+
+  const clientOnlyOperations = [
+    document.paths?.['/loans/simulate']?.post,
+    document.paths?.['/loans']?.post,
+    document.paths?.['/loans/my']?.get,
+    document.paths?.['/installments/{id}/pay']?.post,
+  ];
+
+  for (const operation of clientOnlyOperations) {
+    assert.ok(operation?.responses?.['403']);
+  }
+  assert.deepEqual(document.paths?.['/loans']?.post?.parameters?.[0], {
+    schema: {
+      type: 'string',
+      format: 'uuid',
+      example: '00000000-0000-4000-8000-000000000001',
+    },
+    in: 'header',
+    name: 'idempotency-key',
+    required: true,
+    description:
+      'Chave única da tentativa. Reenvios da mesma solicitação devem reutilizar o mesmo valor.',
+  });
+  assert.deepEqual(
+    document.paths?.['/loans/my']?.get?.parameters
+      ?.map((parameter) => (parameter as { name: string }).name)
+      .sort(),
+    ['cursor', 'limit'],
+  );
+  assert.deepEqual(
+    document.paths?.['/admin/loans']?.get?.parameters
+      ?.map((parameter) => (parameter as { name: string }).name)
+      .sort(),
+    ['cursor', 'limit', 'status'],
+  );
 });
 
 test('serves Swagger UI without exposing documentation routes in the API spec', async () => {
