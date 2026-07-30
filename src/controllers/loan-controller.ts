@@ -11,6 +11,15 @@ interface LoanParams {
   id: string;
 }
 
+interface LoanCreationHeaders {
+  'idempotency-key': string;
+}
+
+interface LoanListQuery {
+  cursor?: string;
+  limit?: string;
+}
+
 export class LoanController {
   private readonly loanService = LoanService.make();
 
@@ -31,26 +40,33 @@ export class LoanController {
     }
   }
 
-  async create(request: FastifyRequest<{ Body: LoanBody }>, reply: FastifyReply) {
+  async create(
+    request: FastifyRequest<{ Body: LoanBody; Headers: LoanCreationHeaders }>,
+    reply: FastifyReply,
+  ) {
     const { amount, installments } = request.body;
 
     try {
       const result = await this.loanService.createLoan({
         userId: request.user.userId,
+        idempotencyKey: request.headers['idempotency-key'],
         amount,
         installments,
       });
 
-      return reply.status(201).send(result);
+      return reply.status(result.replayed ? 200 : 201).send(result);
     } catch (error) {
       const statusCode = error instanceof AppError ? error.statusCode : 500;
       return reply.status(statusCode).send(toErrorPayload(error));
     }
   }
 
-  async myLoans(request: FastifyRequest, reply: FastifyReply) {
-    const loans = await this.loanService.listUserLoans(request.user.userId);
-    return reply.status(200).send({ loans });
+  async myLoans(request: FastifyRequest<{ Querystring: LoanListQuery }>, reply: FastifyReply) {
+    const result = await this.loanService.listUserLoans(request.user.userId, {
+      ...(request.query.cursor ? { cursor: request.query.cursor } : {}),
+      ...(request.query.limit ? { limit: Number(request.query.limit) } : {}),
+    });
+    return reply.status(200).send(result);
   }
 
   async details(request: FastifyRequest<{ Params: LoanParams }>, reply: FastifyReply) {

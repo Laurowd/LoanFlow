@@ -1,6 +1,7 @@
 ﻿import type { FastifyInstance } from 'fastify';
 import { PaymentController } from '../controllers/payment-controller.js';
 import { authMiddleware } from '../middlewares/auth-middleware.js';
+import { clientMiddleware } from '../middlewares/client-middleware.js';
 import { createSchemaErrorFormatter, uuidParamsSchema } from '../shared/validation.js';
 import { bearerSecurity, openApiRefs } from '../shared/openapi.js';
 
@@ -14,7 +15,13 @@ export async function paymentRoutes(app: FastifyInstance) {
   app.post<{ Params: InstallmentParams }>(
     '/installments/:id/pay',
     {
-      preHandler: authMiddleware,
+      config: {
+        rateLimit: {
+          max: 20,
+          timeWindow: '1 minute',
+        },
+      },
+      preHandler: [authMiddleware, clientMiddleware],
       schema: {
         tags: ['Pagamentos'],
         summary: 'Pagar parcela',
@@ -27,8 +34,10 @@ export async function paymentRoutes(app: FastifyInstance) {
           200: openApiRefs.paymentResponse,
           400: openApiRefs.apiError,
           401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
           404: openApiRefs.apiError,
           409: openApiRefs.apiError,
+          429: openApiRefs.apiError,
           500: openApiRefs.apiError,
         },
       },

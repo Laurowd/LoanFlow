@@ -1,9 +1,12 @@
 ﻿import type { FastifyInstance } from 'fastify';
 import { LoanController } from '../controllers/loan-controller.js';
 import { authMiddleware } from '../middlewares/auth-middleware.js';
+import { clientMiddleware } from '../middlewares/client-middleware.js';
 import {
   createSchemaErrorFormatter,
+  idempotencyHeadersSchema,
   loanBodySchema,
+  loanListQuerySchema,
   uuidParamsSchema,
 } from '../shared/validation.js';
 import { bearerSecurity, openApiRefs } from '../shared/openapi.js';
@@ -17,17 +20,45 @@ interface LoanParams {
   id: string;
 }
 
+interface LoanCreationHeaders {
+  'idempotency-key': string;
+}
+
+interface LoanListQuery {
+  cursor?: string;
+  limit?: string;
+}
+
 export async function loanRoutes(app: FastifyInstance) {
   const loanController = new LoanController();
+  const clientPreHandlers = [authMiddleware, clientMiddleware];
   const loanBodyErrorFormatter = createSchemaErrorFormatter({
     message: 'Invalid loan request payload',
     code: 'INVALID_LOAN_PAYLOAD',
   });
+  const loanCreationErrorFormatter = createSchemaErrorFormatter(
+    {
+      message: 'Invalid loan request payload',
+      code: 'INVALID_LOAN_PAYLOAD',
+    },
+    {
+      headers: {
+        message: 'Idempotency-Key must be a valid UUID',
+        code: 'INVALID_IDEMPOTENCY_KEY',
+      },
+    },
+  );
 
   app.post<{ Body: LoanBody }>(
     '/loans/simulate',
     {
-      preHandler: authMiddleware,
+      config: {
+        rateLimit: {
+          max: 30,
+          timeWindow: '1 minute',
+        },
+      },
+      preHandler: clientPreHandlers,
       schema: {
         tags: ['Empréstimos'],
         summary: 'Simular empréstimo',
@@ -40,7 +71,9 @@ export async function loanRoutes(app: FastifyInstance) {
           200: openApiRefs.loanSimulation,
           400: openApiRefs.apiError,
           401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
           404: openApiRefs.apiError,
+          429: openApiRefs.apiError,
           500: openApiRefs.apiError,
         },
       },
@@ -51,10 +84,16 @@ export async function loanRoutes(app: FastifyInstance) {
     },
   );
 
-  app.post<{ Body: LoanBody }>(
+  app.post<{ Body: LoanBody; Headers: LoanCreationHeaders }>(
     '/loans',
     {
-      preHandler: authMiddleware,
+      config: {
+        rateLimit: {
+          max: 10,
+          timeWindow: '1 minute',
+        },
+      },
+      preHandler: clientPreHandlers,
       schema: {
         tags: ['Empréstimos'],
         summary: 'Solicitar empréstimo',
@@ -62,38 +101,49 @@ export async function loanRoutes(app: FastifyInstance) {
           'Persiste a proposta e cria o cronograma imediatamente quando houver aprovação automática.',
         operationId: 'createLoan',
         security: bearerSecurity,
+        headers: idempotencyHeadersSchema,
         body: loanBodySchema,
         response: {
+          200: openApiRefs.loanCreationResponse,
           201: openApiRefs.loanCreationResponse,
           400: openApiRefs.apiError,
           401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
           404: openApiRefs.apiError,
+          409: openApiRefs.apiError,
+          429: openApiRefs.apiError,
           500: openApiRefs.apiError,
         },
       },
-      schemaErrorFormatter: loanBodyErrorFormatter,
+      schemaErrorFormatter: loanCreationErrorFormatter,
     },
     async (request, reply) => {
       return await loanController.create(request, reply);
     },
   );
 
-  app.get(
+  app.get<{ Querystring: LoanListQuery }>(
     '/loans/my',
     {
-      preHandler: authMiddleware,
+      preHandler: clientPreHandlers,
       schema: {
         tags: ['Empréstimos'],
         summary: 'Listar meus empréstimos',
         description: 'Lista as propostas pertencentes ao cliente autenticado.',
         operationId: 'listMyLoans',
         security: bearerSecurity,
+        querystring: loanListQuerySchema,
         response: {
           200: openApiRefs.loanListResponse,
           401: openApiRefs.apiError,
+          403: openApiRefs.apiError,
           500: openApiRefs.apiError,
         },
       },
+      schemaErrorFormatter: createSchemaErrorFormatter({
+        message: 'Invalid pagination parameters',
+        code: 'INVALID_PAGINATION',
+      }),
     },
     async (request, reply) => {
       return await loanController.myLoans(request, reply);

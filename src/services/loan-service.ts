@@ -1,16 +1,42 @@
-﻿import { LoanRepository, type LoanStatus } from '../repositories/loan-repository.js';
+﻿import {
+  LoanRepository,
+  type AdminLoanPageOptions,
+  type LoanPageOptions,
+  type LoanStatus,
+} from '../repositories/loan-repository.js';
 import { UserRepository } from '../repositories/user-repository.js';
+import { addMonthsToBusinessCivilDate, toBusinessCivilDate } from '../shared/civil-date.js';
 import { AppError } from '../shared/errors.js';
-import { evaluateLoanApproval } from './approval-service.js';
+import { validationLimits } from '../shared/validation.js';
+import {
+  automaticApprovalReason,
+  evaluateLoanApproval,
+  manualReviewReason,
+} from './approval-service.js';
 
 interface LoanTermsInput {
   amount: number;
   installments: number;
 }
 
-interface CreateLoanRequest extends LoanTermsInput {
+interface AuthenticatedLoanTerms extends LoanTermsInput {
   userId: string;
 }
+
+interface CreateLoanRequest extends AuthenticatedLoanTerms {
+  idempotencyKey: string;
+}
+
+interface LoanListRequest {
+  cursor?: string;
+  limit?: number;
+}
+
+interface AdminLoanListRequest extends LoanListRequest {
+  status?: string;
+}
+
+export const maxOpenLoansPerUser = 20;
 
 export function splitAmountIntoInstallments(totalPayable: number, installments: number) {
   const totalInCents = Math.round(totalPayable * 100);
@@ -40,6 +66,10 @@ export function addMonthsClamped(date: Date, months: number) {
   return result;
 }
 
+export function toCivilDate(date: Date) {
+  return toBusinessCivilDate(date);
+}
+
 export class LoanService {
   private readonly interestRate = 0.05;
 
@@ -57,10 +87,11 @@ export class LoanService {
     const amountInCents = Math.round(amount * 100);
     const totalPayableInCents = Math.round(amountInCents * (1 + this.interestRate));
     const totalPayable = totalPayableInCents / 100;
-    const [installmentValue = 0] = splitAmountIntoInstallments(totalPayable, installments);
+    const installmentAmounts = splitAmountIntoInstallments(totalPayable, installments);
+    const installmentValue = Math.max(...installmentAmounts);
 
     return {
-      amount,
+      amount: amountInCents / 100,
       installments,
       interestRate: this.interestRate * 100,
       totalPayable,
@@ -89,23 +120,113 @@ export class LoanService {
       return {
         loanId,
         installmentNumber: index + 1,
-        dueDate: addMonthsClamped(today, index + 1),
+        dueDate: addMonthsToBusinessCivilDate(today, index + 1),
         amount: installmentAmounts[index] ?? 0,
       };
     });
   }
 
-  private async throwLoanTransitionError(repository: LoanRepository, id: string): Promise<never> {
+  private normalizePageRequest({ cursor, limit }: LoanListRequest = {}): LoanPageOptions {
+    const normalizedLimit = limit ?? validationLimits.pagination.defaultLimit;
+
+    if (
+      !Number.isInteger(normalizedLimit) ||
+      normalizedLimit < 1 ||
+      normalizedLimit > validationLimits.pagination.maximumLimit
+    ) {
+      throw new AppError('Invalid pagination parameters', 400, 'INVALID_PAGINATION');
+    }
+
+    return {
+      limit: normalizedLimit,
+      ...(cursor ? { cursor } : {}),
+    };
+  }
+
+  private buildLoanPage(loans: unknown[], limit: number) {
+    const hasNextPage = loans.length > limit;
+    const pageLoans = hasNextPage ? loans.slice(0, limit) : loans;
+    const lastLoan = pageLoans.at(-1) as { id?: unknown } | undefined;
+
+    return {
+      loans: pageLoans,
+      nextCursor: hasNextPage && typeof lastLoan?.id === 'string' ? lastLoan.id : null,
+    };
+  }
+
+  private async replayPersistedLoan(
+    repository: LoanRepository,
+    existingLoan: Record<string, unknown>,
+    userId: string,
+    requestedAmount: number,
+    requestedInstallments: number,
+  ) {
+    const normalizedAmountInCents = Math.round(requestedAmount * 100);
+    const sameRequest =
+      Math.round(Number(existingLoan.amount) * 100) === normalizedAmountInCents &&
+      Number(existingLoan.installments) === requestedInstallments;
+
+    if (!sameRequest) {
+      throw new AppError(
+        'Idempotency key was already used with a different loan request',
+        409,
+        'IDEMPOTENCY_KEY_REUSED',
+      );
+    }
+
+    const user = await this.getUserCreditProfile(userId);
+    const currentStatus = String(existingLoan.status);
+    const initiallyAutomatic =
+      existingLoan.reviewed_by == null &&
+      ['auto_approved', 'active', 'paid'].includes(currentStatus);
+    const decisionStatus = initiallyAutomatic ? 'auto_approved' : 'pending_review';
+    const storedReason =
+      typeof existingLoan.decision_reason === 'string' ? existingLoan.decision_reason : null;
+    const decision = {
+      approved: initiallyAutomatic,
+      status: decisionStatus,
+      reason: initiallyAutomatic
+        ? (storedReason ?? automaticApprovalReason)
+        : currentStatus === 'rejected'
+          ? manualReviewReason
+          : (storedReason ?? manualReviewReason),
+      incomeCommitment: Number(existingLoan.installment_value) / user.monthlyIncome,
+    } as const;
+
+    return {
+      loan: existingLoan,
+      installments: await repository.findInstallments(
+        String(existingLoan.id),
+        toBusinessCivilDate(this.now()),
+      ),
+      decision,
+      replayed: true,
+    };
+  }
+
+  private async throwLoanTransitionError(
+    repository: LoanRepository,
+    id: string,
+    reviewerId: string,
+  ): Promise<never> {
     const currentLoan = await repository.findById(id);
 
     if (!currentLoan) {
       throw new AppError('Loan not found', 404, 'LOAN_NOT_FOUND');
     }
 
+    if (currentLoan.user_id === reviewerId) {
+      throw new AppError(
+        'Administrators cannot review their own loan requests',
+        403,
+        'LOAN_SELF_REVIEW_FORBIDDEN',
+      );
+    }
+
     throw new AppError('Only pending loans can be reviewed', 400, 'LOAN_NOT_PENDING');
   }
 
-  async simulateLoan({ userId, amount, installments }: CreateLoanRequest) {
+  async simulateLoan({ userId, amount, installments }: AuthenticatedLoanTerms) {
     const user = await this.getUserCreditProfile(userId);
     const terms = this.calculateTerms({ amount, installments });
     const decision = evaluateLoanApproval({
@@ -121,12 +242,36 @@ export class LoanService {
     };
   }
 
-  async createLoan({ userId, amount, installments }: CreateLoanRequest) {
-    const simulation = await this.simulateLoan({ userId, amount, installments });
-
+  async createLoan({ userId, idempotencyKey, amount, installments }: CreateLoanRequest) {
     return await this.loanRepository.withTransaction(async (repository) => {
+      const lockedUser = await repository.lockUserForLoanCreation(userId);
+
+      if (!lockedUser) {
+        throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+      }
+
+      const existingLoan = await repository.findByIdempotencyKey(userId, idempotencyKey);
+
+      if (existingLoan) {
+        return await this.replayPersistedLoan(
+          repository,
+          existingLoan,
+          userId,
+          amount,
+          installments,
+        );
+      }
+
+      const openLoanCount = await repository.countOpenByUserId(userId);
+
+      if (openLoanCount >= maxOpenLoansPerUser) {
+        throw new AppError('Open loan request limit reached', 409, 'OPEN_LOAN_LIMIT_REACHED');
+      }
+
+      const simulation = await this.simulateLoan({ userId, amount, installments });
       const loan = await repository.createLoan({
         userId,
+        idempotencyKey,
         amount: simulation.amount,
         interestRate: simulation.interestRate,
         installments: simulation.installments,
@@ -137,7 +282,22 @@ export class LoanService {
       });
 
       if (!loan) {
-        throw new AppError('Failed to create loan', 500, 'LOAN_CREATE_FAILED');
+        const concurrentlyCreatedLoan = await repository.findByIdempotencyKey(
+          userId,
+          idempotencyKey,
+        );
+
+        if (!concurrentlyCreatedLoan) {
+          throw new AppError('Failed to create loan', 500, 'LOAN_CREATE_FAILED');
+        }
+
+        return await this.replayPersistedLoan(
+          repository,
+          concurrentlyCreatedLoan,
+          userId,
+          amount,
+          installments,
+        );
       }
 
       let createdInstallments: unknown[] = [];
@@ -152,12 +312,15 @@ export class LoanService {
         loan,
         installments: createdInstallments,
         decision: simulation.decision,
+        replayed: false,
       };
     });
   }
 
-  async listUserLoans(userId: string) {
-    return await this.loanRepository.findByUserId(userId);
+  async listUserLoans(userId: string, request: LoanListRequest = {}) {
+    const page = this.normalizePageRequest(request);
+    const loans = await this.loanRepository.findByUserId(userId, page);
+    return this.buildLoanPage(loans, page.limit);
   }
 
   async getLoanDetails(id: string, requester: { userId: string; role: 'user' | 'admin' }) {
@@ -171,7 +334,10 @@ export class LoanService {
       throw new AppError('Loan access forbidden', 403, 'LOAN_FORBIDDEN');
     }
 
-    const installments = await this.loanRepository.findInstallments(id);
+    const installments = await this.loanRepository.findInstallments(
+      id,
+      toBusinessCivilDate(this.now()),
+    );
 
     return {
       loan,
@@ -179,8 +345,14 @@ export class LoanService {
     };
   }
 
-  async listLoansForAdmin(status?: string) {
-    return await this.loanRepository.findAll(status);
+  async listLoansForAdmin(request: AdminLoanListRequest = {}) {
+    const page = this.normalizePageRequest(request);
+    const options: AdminLoanPageOptions = {
+      ...page,
+      ...(request.status ? { status: request.status } : {}),
+    };
+    const loans = await this.loanRepository.findAll(options);
+    return this.buildLoanPage(loans, page.limit);
   }
 
   async approveLoan(id: string, adminId: string) {
@@ -188,7 +360,7 @@ export class LoanService {
       const loan = await repository.approve(id, adminId);
 
       if (!loan) {
-        return await this.throwLoanTransitionError(repository, id);
+        return await this.throwLoanTransitionError(repository, id, adminId);
       }
 
       await repository.createInstallments(
@@ -200,10 +372,19 @@ export class LoanService {
   }
 
   async rejectLoan(id: string, adminId: string, reason: string) {
-    const loan = await this.loanRepository.reject(id, adminId, reason);
+    const normalizedReason = reason.trim();
+
+    if (
+      [...normalizedReason].length < validationLimits.rejectionReason.minLength ||
+      [...normalizedReason].length > validationLimits.rejectionReason.maxLength
+    ) {
+      throw new AppError('Rejection reason is required', 400, 'REJECTION_REASON_REQUIRED');
+    }
+
+    const loan = await this.loanRepository.reject(id, adminId, normalizedReason);
 
     if (!loan) {
-      await this.throwLoanTransitionError(this.loanRepository, id);
+      await this.throwLoanTransitionError(this.loanRepository, id, adminId);
     }
 
     return loan;

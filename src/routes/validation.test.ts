@@ -90,6 +90,9 @@ test('caps installments before authentication or service allocation', async () =
   const response = await app.inject({
     method: 'POST',
     url: '/loans',
+    headers: {
+      'idempotency-key': '00000000-0000-4000-8000-000000000001',
+    },
     payload: {
       amount: 3_500,
       installments: 1_000_000_000,
@@ -116,10 +119,37 @@ test('enforces loan amount and installment bounds', async () => {
       url: '/loans/simulate',
       payload: { amount: 1_000, installments: 36.5 },
     }),
+    app.inject({
+      method: 'POST',
+      url: '/loans/simulate',
+      payload: { amount: 1_000.001, installments: 12 },
+    }),
   ]);
 
   for (const response of responses) {
     assertApiError(response, 'INVALID_LOAN_PAYLOAD');
+  }
+});
+
+test('requires a valid idempotency key before creating a loan', async () => {
+  const responses = await Promise.all([
+    app.inject({
+      method: 'POST',
+      url: '/loans',
+      payload: { amount: 3_500, installments: 8 },
+    }),
+    app.inject({
+      method: 'POST',
+      url: '/loans',
+      headers: {
+        'idempotency-key': 'reused-browser-request',
+      },
+      payload: { amount: 3_500, installments: 8 },
+    }),
+  ]);
+
+  for (const response of responses) {
+    assertApiError(response, 'INVALID_IDEMPOTENCY_KEY');
   }
 });
 
@@ -146,6 +176,27 @@ test('rejects invalid admin status filters before database access', async () => 
   });
 
   assertApiError(response, 'INVALID_LOAN_STATUS');
+});
+
+test('validates pagination cursors and limits before database access', async () => {
+  const [customerLimit, customerCursor, adminLimit] = await Promise.all([
+    app.inject({
+      method: 'GET',
+      url: '/loans/my?limit=0',
+    }),
+    app.inject({
+      method: 'GET',
+      url: '/loans/my?cursor=not-a-uuid',
+    }),
+    app.inject({
+      method: 'GET',
+      url: '/admin/loans?limit=101',
+    }),
+  ]);
+
+  for (const response of [customerLimit, customerCursor, adminLimit]) {
+    assertApiError(response, 'INVALID_PAGINATION');
+  }
 });
 
 test('validates and limits rejection reasons', async () => {

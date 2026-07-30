@@ -33,6 +33,10 @@ export const validationLimits = {
     minLength: 3,
     maxLength: 1_000,
   },
+  pagination: {
+    defaultLimit: 25,
+    maximumLimit: 100,
+  },
 } as const;
 
 const nonBlankPattern = '\\S';
@@ -103,6 +107,7 @@ export const createUserBodySchema = {
       type: 'number',
       exclusiveMinimum: validationLimits.monthlyIncome.exclusiveMinimum,
       maximum: validationLimits.monthlyIncome.maximum,
+      multipleOf: 0.01,
       description: 'Renda mensal simulada em reais.',
       example: 5500,
     },
@@ -126,6 +131,7 @@ export const loanBodySchema = {
       type: 'number',
       minimum: validationLimits.loanAmount.minimum,
       maximum: validationLimits.loanAmount.maximum,
+      multipleOf: 0.01,
       description: 'Valor solicitado em reais.',
       example: 3500,
     },
@@ -135,6 +141,20 @@ export const loanBodySchema = {
       maximum: validationLimits.installments.maximum,
       description: 'Quantidade inteira de parcelas mensais.',
       example: 8,
+    },
+  },
+} as const;
+
+export const idempotencyHeadersSchema = {
+  type: 'object',
+  required: ['idempotency-key'],
+  properties: {
+    'idempotency-key': {
+      type: 'string',
+      format: 'uuid',
+      description:
+        'Chave única da tentativa. Reenvios da mesma solicitação devem reutilizar o mesmo valor.',
+      example: '00000000-0000-4000-8000-000000000001',
     },
   },
 } as const;
@@ -153,10 +173,32 @@ export const uuidParamsSchema = {
   },
 } as const;
 
+const paginationQueryProperties = {
+  cursor: {
+    type: 'string',
+    format: 'uuid',
+    description: 'UUID do último empréstimo recebido na página anterior.',
+    example: '00000000-0000-4000-8000-000000000000',
+  },
+  limit: {
+    type: 'string',
+    pattern: '^(?:[1-9]|[1-9]\\d|100)$',
+    description: `Quantidade por página, entre 1 e ${validationLimits.pagination.maximumLimit}.`,
+    example: '25',
+  },
+} as const;
+
+export const loanListQuerySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: paginationQueryProperties,
+} as const;
+
 export const adminLoanListQuerySchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    ...paginationQueryProperties,
     status: {
       type: 'string',
       enum: ['pending_review', 'auto_approved', 'approved', 'rejected', 'active', 'paid'],
