@@ -49,6 +49,12 @@ jobs:
       - name: Validate Prisma schema
         run: npm run db:validate
 
+      - name: Lint project
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
       - name: Build backend
         run: npm run build
 
@@ -122,11 +128,25 @@ jobs:
       - name: Apply Prisma migrations
         run: npm run db:deploy
 
+      - name: Verify legacy upgrade safety and restricted migration role
+        run: npm run test:migrations
+        env:
+          ALLOW_INTEGRATION_DATABASE_RESET: 'true'
+
       - name: Verify migration status
         run: npm run db:status
 
+      - name: Detect Prisma schema drift
+        run: >-
+          npm exec prisma -- migrate diff
+          --from-config-datasource
+          --to-schema prisma/schema.prisma
+          --exit-code
+
       - name: Run API integration test
         run: npm run test:integration
+        env:
+          ALLOW_INTEGRATION_DATABASE_RESET: 'true'
 
   e2e:
     name: Cypress E2E
