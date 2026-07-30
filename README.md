@@ -309,6 +309,7 @@ Não habilite o modo demo em ambientes com dados reais.
 | `npm run db:validate` | valida o Prisma Schema |
 | `npm run db:reset` | reset destrutivo protegido, somente para desenvolvimento |
 | `npm run db:seed` | provisiona os dados demonstrativos |
+| `npm run test:integration` | testa o ciclo completo em um PostgreSQL descartável |
 | `npm run test:e2e` | executa o Cypress headless |
 | `npm run cy:open` | abre o Cypress interativo |
 
@@ -346,6 +347,21 @@ env -u ELECTRON_RUN_AS_NODE npm run test:e2e
 O script E2E reserva `127.0.0.1:5173` com porta estrita. Se ela estiver ocupada, a execução falha claramente em vez de testar outro servidor.
 
 Os testes Cypress interceptam as respostas da API. Eles validam cadastro, autenticação, guards, responsividade, simulação, solicitação, pagamento e revisão administrativa de maneira determinística, mas não substituem testes de integração entre Fastify e PostgreSQL.
+
+### Integração com PostgreSQL
+
+`test:integration` executa cadastro, login, simulação, aprovação automática, pagamento idempotente, listagem administrativa, aprovação e rejeição contra um banco real.
+
+Por segurança, o comando aceita somente um `DATABASE_URL` cujo nome do banco termine em `_test`. O conteúdo desse banco é truncado no início da execução.
+
+Exemplo com um banco descartável já criado:
+
+```bash
+DATABASE_URL=postgresql://user:password@localhost:5432/loanflow_test npm run db:deploy
+DATABASE_URL=postgresql://user:password@localhost:5432/loanflow_test \
+JWT_SECRET=integration-only-secret \
+npm run test:integration
+```
 
 ## Garantias implementadas no backend
 

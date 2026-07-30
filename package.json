@@ -18,6 +18,7 @@
         "db:reset": "tsx src/scripts/reset-database.ts",
         "db:seed": "tsx src/scripts/seed-demo.ts",
         "test": "node --import tsx --test src/services/approval-service.test.ts src/services/user-service.test.ts src/services/loan-service.test.ts src/services/payment-service.test.ts src/services/demo-seed-service.test.ts src/config/demo-config.test.ts src/config/database-reset.test.ts src/database/db-config.test.ts src/routes/validation.test.ts src/openapi.test.ts src/scripts/check-e2e-port.test.ts",
+        "test:integration": "node --import tsx --test src/integration/api-integration.test.ts",
         "web:dev:e2e": "npm --prefix web run dev -- --mode test --host 127.0.0.1 --port 5173 --strictPort",
         "cy:open": "cypress open",
         "cy:run": "cypress run",
