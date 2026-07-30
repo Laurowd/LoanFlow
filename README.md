@@ -1,5 +1,7 @@
 # LoanFlow
 
+[![CI](https://github.com/Laurowd/Loan-Management-API/actions/workflows/ci.yml/badge.svg)](https://github.com/Laurowd/Loan-Management-API/actions/workflows/ci.yml)
+
 LoanFlow é um MVP full stack de gestão de empréstimos criado para demonstrar uma jornada de crédito completa: cadastro, autenticação, simulação, aprovação automática ou manual, cronograma de parcelas, pagamento demonstrativo e operação administrativa.
 
 > Este projeto usa dados e pagamentos fictícios. Ele é adequado para estudo, demonstração e portfólio; não deve processar crédito real sem as adaptações descritas em [Limites do projeto](#limites-do-projeto).
@@ -52,6 +54,7 @@ Quando algum critério não é atendido, a proposta recebe o status `pending_rev
 
 ```text
 .
+├── .github/workflows/     # integração contínua
 ├── src/
 │   ├── controllers/       # tradução entre HTTP e serviços
 │   ├── services/          # regras de negócio
@@ -362,6 +365,21 @@ DATABASE_URL=postgresql://user:password@localhost:5432/loanflow_test \
 JWT_SECRET=integration-only-secret \
 npm run test:integration
 ```
+
+## Integração contínua
+
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) é executado em pushes para `main`, pull requests direcionados a `main` e manualmente por `workflow_dispatch`.
+
+Os jobs são independentes e executam em paralelo:
+
+| Job | Verificações |
+| --- | --- |
+| `Backend` | instalação limpa, Prisma Schema, TypeScript, 44 testes e auditoria |
+| `Frontend` | instalação limpa, build Vue e auditoria |
+| `PostgreSQL integration` | PostgreSQL 16, migrations, status e ciclo real da API |
+| `Cypress E2E` | aplicação Vite em porta estrita e 24 cenários de interface |
+
+O workflow usa Node.js 24, permissões somente de leitura, actions fixadas por commit SHA e cancelamento automático de execuções antigas da mesma branch ou pull request.
 
 ## Garantias implementadas no backend
 
