@@ -10,5 +10,8 @@ if (!databaseUrl) {
 
 export const sql = postgres(
   databaseUrl,
-  buildDatabaseOptions({ databaseSsl: process.env.DATABASE_SSL }),
+  buildDatabaseOptions({
+    databaseUrl,
+    databaseSsl: process.env.DATABASE_SSL,
+  }),
 );

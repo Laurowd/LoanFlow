@@ -18,9 +18,5 @@ export function toErrorPayload(error: unknown): ApiErrorPayload {
     return { message: error.message, code: error.code };
   }
 
-  if (error instanceof Error) {
-    return { message: error.message, code: 'INTERNAL_ERROR' };
-  }
-
   return { message: 'Internal Server Error', code: 'INTERNAL_ERROR' };
 }

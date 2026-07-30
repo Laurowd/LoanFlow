@@ -5,5 +5,7 @@ coverage
 .superpowers
 web/node_modules
 web/dist
+cypress/screenshots
+cypress/videos
 
 *.log

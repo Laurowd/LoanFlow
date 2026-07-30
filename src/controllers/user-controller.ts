@@ -1,7 +1,6 @@
 ﻿import type { FastifyReply, FastifyRequest } from 'fastify';
 import { UserService } from '../services/user-service.js';
 import { AppError, toErrorPayload } from '../shared/errors.js';
-import { positiveNumber, requiredString } from '../shared/validation.js';
 
 interface CreateUserBody {
   name: string;
@@ -10,25 +9,13 @@ interface CreateUserBody {
   cpf: string;
   monthlyIncome: number;
   creditScore: number;
-  role?: 'user' | 'admin';
 }
 
 export class UserController {
   private readonly userService = new UserService();
 
   async create(request: FastifyRequest<{ Body: CreateUserBody }>, reply: FastifyReply) {
-    const { name, email, password, cpf, monthlyIncome, creditScore, role } = request.body;
-
-    if (
-      !requiredString(name) ||
-      !requiredString(email) ||
-      !requiredString(password) ||
-      !requiredString(cpf) ||
-      !positiveNumber(monthlyIncome) ||
-      !positiveNumber(creditScore)
-    ) {
-      return reply.status(400).send({ message: 'Invalid user payload', code: 'INVALID_USER_PAYLOAD' });
-    }
+    const { name, email, password, cpf, monthlyIncome, creditScore } = request.body;
 
     try {
       const payload = {
@@ -38,7 +25,6 @@ export class UserController {
         cpf,
         monthlyIncome,
         creditScore,
-        ...(role ? { role } : {}),
       };
 
       const user = await this.userService.createUser(payload);
@@ -46,6 +32,11 @@ export class UserController {
       return reply.status(201).send({ user });
     } catch (error) {
       const statusCode = error instanceof AppError ? error.statusCode : 500;
+
+      if (statusCode === 500) {
+        request.log.error({ err: error }, 'Failed to create user');
+      }
+
       return reply.status(statusCode).send(toErrorPayload(error));
     }
   }
@@ -60,4 +51,3 @@ export class UserController {
     }
   }
 }
-

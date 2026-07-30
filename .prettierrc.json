@@ -1,0 +1,14 @@
+{
+  "printWidth": 100,
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "overrides": [
+    {
+      "files": ["cypress.config.ts", "cypress/**/*.ts", "web/**/*.{ts,vue,css}"],
+      "options": {
+        "semi": false
+      }
+    }
+  ]
+}

@@ -5,6 +5,9 @@
   creditScore: number;
 }
 
+export const automaticApprovalReason = 'Loan matched automatic approval criteria.';
+export const manualReviewReason = 'Loan requires manual admin review.';
+
 export function evaluateLoanApproval(input: ApprovalInput) {
   const maxAutoApprovalAmount = 5000;
   const minimumScore = 650;
@@ -19,9 +22,7 @@ export function evaluateLoanApproval(input: ApprovalInput) {
   return {
     approved,
     status: approved ? 'auto_approved' : 'pending_review',
-    reason: approved
-      ? 'Loan matched automatic approval criteria.'
-      : 'Loan requires manual admin review.',
+    reason: approved ? automaticApprovalReason : manualReviewReason,
     incomeCommitment,
   } as const;
 }

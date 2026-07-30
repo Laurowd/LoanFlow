@@ -9,8 +9,15 @@ export interface AuthUser {
   role: UserRole
   cpf?: string
   monthly_income?: number | string
-  credit_score?: number | string
+  credit_score?: number
   created_at?: string
+}
+
+export interface UserProfile extends AuthUser {
+  cpf: string
+  monthly_income: string
+  credit_score: number
+  created_at: string
 }
 
 export interface AuthSession {
@@ -30,7 +37,6 @@ export interface RegisterPayload {
   cpf: string
   monthlyIncome: number
   creditScore: number
-  role?: UserRole
 }
 
 export async function login(payload: LoginPayload) {
@@ -39,11 +45,11 @@ export async function login(payload: LoginPayload) {
 }
 
 export async function register(payload: RegisterPayload) {
-  const { data } = await api.post<{ user: AuthUser }>('/users', payload)
+  const { data } = await api.post<{ user: UserProfile }>('/users', payload)
   return data.user
 }
 
 export async function getMe() {
-  const { data } = await api.get<{ user: AuthUser }>('/me')
+  const { data } = await api.get<{ user: UserProfile }>('/me')
   return data.user
 }
