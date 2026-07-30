@@ -5,11 +5,7 @@ import {
   type AuthUser,
   type LoginPayload,
 } from '../services/auth-service'
-import {
-  clearStoredSession,
-  readStoredSession,
-  writeStoredSession,
-} from '../shared/auth-session'
+import { clearStoredSession, readStoredSession, writeStoredSession } from '../shared/auth-session'
 
 interface AuthState {
   token: string | null

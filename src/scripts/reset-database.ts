@@ -2,10 +2,7 @@ import { spawn } from 'node:child_process';
 import { assertDatabaseResetAllowed } from '../config/database-reset.js';
 
 function resetDatabase() {
-  assertDatabaseResetAllowed(
-    process.env.DATABASE_URL,
-    process.env.ALLOW_DATABASE_RESET,
-  );
+  assertDatabaseResetAllowed(process.env.DATABASE_URL, process.env.ALLOW_DATABASE_RESET);
 
   const executable = process.platform === 'win32' ? 'prisma.cmd' : 'prisma';
   const child = spawn(executable, ['migrate', 'reset', '--force'], {

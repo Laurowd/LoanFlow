@@ -34,10 +34,7 @@ test('rejects a port that is already occupied', async () => {
     const address = occupied.address();
     assert.ok(address && typeof address === 'object');
 
-    await assert.rejects(
-      assertTcpPortAvailable('127.0.0.1', address.port),
-      /is already in use/,
-    );
+    await assert.rejects(assertTcpPortAvailable('127.0.0.1', address.port), /is already in use/);
   } finally {
     await new Promise<void>((resolve, reject) => {
       occupied.close((error) => (error ? reject(error) : resolve()));

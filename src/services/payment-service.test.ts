@@ -124,10 +124,7 @@ function createRepositories(
 
 test('paying the same installment twice is idempotent', async () => {
   const repositories = createRepositories();
-  const service = new PaymentService(
-    repositories.paymentRepository,
-    repositories.loanRepository,
-  );
+  const service = new PaymentService(repositories.paymentRepository, repositories.loanRepository);
 
   const firstResult = await service.payInstallment('installment-1', 'user-1');
   const secondResult = await service.payInstallment('installment-1', 'user-1');
@@ -141,15 +138,9 @@ test('paying the same installment twice is idempotent', async () => {
 
 test('rolls back installment and payment changes when completing the loan fails', async () => {
   const repositories = createRepositories({ failLoanUpdate: true });
-  const service = new PaymentService(
-    repositories.paymentRepository,
-    repositories.loanRepository,
-  );
+  const service = new PaymentService(repositories.paymentRepository, repositories.loanRepository);
 
-  await assert.rejects(
-    service.payInstallment('installment-1', 'user-1'),
-    /loan update failed/,
-  );
+  await assert.rejects(service.payInstallment('installment-1', 'user-1'), /loan update failed/);
 
   assert.equal(repositories.state.installmentStatus, 'pending');
   assert.equal(repositories.state.payment, undefined);
@@ -159,17 +150,12 @@ test('rolls back installment and payment changes when completing the loan fails'
 test('does not pay installments from pending or rejected loans', async () => {
   for (const loanStatus of ['pending_review', 'rejected'] as const) {
     const repositories = createRepositories({ loanStatus });
-    const service = new PaymentService(
-      repositories.paymentRepository,
-      repositories.loanRepository,
-    );
+    const service = new PaymentService(repositories.paymentRepository, repositories.loanRepository);
 
     await assert.rejects(
       service.payInstallment('installment-1', 'user-1'),
       (error: unknown) =>
-        error instanceof AppError &&
-        error.statusCode === 409 &&
-        error.code === 'LOAN_NOT_PAYABLE',
+        error instanceof AppError && error.statusCode === 409 && error.code === 'LOAN_NOT_PAYABLE',
     );
 
     assert.equal(repositories.state.installmentStatus, 'pending');

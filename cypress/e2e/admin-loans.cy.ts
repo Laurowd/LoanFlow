@@ -68,9 +68,17 @@ describe('Revisão administrativa de empréstimos', () => {
 
   it('exige justificativa e rejeita uma proposta pendente', () => {
     let rejectCalls = 0
-    const rejectedLoan = { ...pendingLoan, status: 'rejected' as const, decision_reason: 'Risco incompatível com a política.' }
+    const rejectedLoan = {
+      ...pendingLoan,
+      status: 'rejected' as const,
+      decision_reason: 'Risco incompatível com a política.',
+    }
 
-    cy.intercept('GET', `${apiUrl}/admin/loans/${pendingLoan.id}`, response({ loan: pendingLoan, installments: [] })).as('getLoan')
+    cy.intercept(
+      'GET',
+      `${apiUrl}/admin/loans/${pendingLoan.id}`,
+      response({ loan: pendingLoan, installments: [] }),
+    ).as('getLoan')
     cy.intercept('PATCH', `${apiUrl}/admin/loans/${pendingLoan.id}/reject`, (request) => {
       rejectCalls += 1
       request.reply(response({ loan: rejectedLoan }))
@@ -94,7 +102,9 @@ describe('Revisão administrativa de empréstimos', () => {
 
     cy.contains('Rejeitado').should('be.visible')
     cy.contains('h2', 'Decisão já registrada').should('be.visible')
-    cy.contains('.form-success', 'Proposta rejeitada e justificativa registrada.').should('be.visible')
+    cy.contains('.form-success', 'Proposta rejeitada e justificativa registrada.').should(
+      'be.visible',
+    )
     cy.contains('button', 'Aprovar').should('not.exist')
     cy.contains('button', 'Rejeitar').should('not.exist')
   })
@@ -112,7 +122,11 @@ describe('Revisão administrativa de empréstimos', () => {
       }),
     ]
 
-    cy.intercept('GET', `${apiUrl}/admin/loans/${pendingLoan.id}`, response({ loan: pendingLoan, installments: [] })).as('getLoan')
+    cy.intercept(
+      'GET',
+      `${apiUrl}/admin/loans/${pendingLoan.id}`,
+      response({ loan: pendingLoan, installments: [] }),
+    ).as('getLoan')
     cy.intercept(
       'PATCH',
       `${apiUrl}/admin/loans/${pendingLoan.id}/approve`,
@@ -139,7 +153,9 @@ describe('Revisão administrativa de empréstimos', () => {
 
   it('transforma a fila em cartões legíveis no celular', () => {
     cy.viewport(390, 844)
-    cy.intercept('GET', `${apiUrl}/admin/loans`, response({ loans: [pendingLoan] })).as('getAdminLoans')
+    cy.intercept('GET', `${apiUrl}/admin/loans`, response({ loans: [pendingLoan] })).as(
+      'getAdminLoans',
+    )
 
     cy.visitAs('/admin/loans', admin)
     cy.wait('@getAdminLoans')

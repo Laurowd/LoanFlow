@@ -34,10 +34,13 @@ describe('Autenticação e proteção de rotas', () => {
 
     cy.visit('/app/loans', {
       onBeforeLoad(window) {
-        window.localStorage.setItem('loanflow.auth', JSON.stringify({
-          token: 'expired-token',
-          user: customer,
-        }))
+        window.localStorage.setItem(
+          'loanflow.auth',
+          JSON.stringify({
+            token: 'expired-token',
+            user: customer,
+          }),
+        )
       },
     })
 
@@ -60,10 +63,13 @@ describe('Autenticação e proteção de rotas', () => {
 
     cy.visit('/app', {
       onBeforeLoad(window) {
-        window.localStorage.setItem('loanflow.auth', JSON.stringify({
-          token: 'restored-token',
-          user: customer,
-        }))
+        window.localStorage.setItem(
+          'loanflow.auth',
+          JSON.stringify({
+            token: 'restored-token',
+            user: customer,
+          }),
+        )
       },
     })
 
@@ -74,7 +80,11 @@ describe('Autenticação e proteção de rotas', () => {
   })
 
   it('autentica o cliente, restaura o destino e envia o token nas chamadas seguintes', () => {
-    cy.intercept('POST', `${apiUrl}/auth/login`, response({ token: 'cypress-token', user: customer })).as('login')
+    cy.intercept(
+      'POST',
+      `${apiUrl}/auth/login`,
+      response({ token: 'cypress-token', user: customer }),
+    ).as('login')
     cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] })).as('getLoans')
 
     cy.visit('/app/loans')
@@ -89,7 +99,10 @@ describe('Autenticação e proteção de rotas', () => {
     cy.wait('@getLoans').its('request.headers.authorization').should('eq', 'Bearer cypress-token')
     cy.location('pathname').should('eq', '/app/loans')
     cy.contains('h1', 'Meus empréstimos').should('be.visible')
-    cy.window().its('localStorage').invoke('getItem', 'loanflow.auth').should('contain', 'cypress-token')
+    cy.window()
+      .its('localStorage')
+      .invoke('getItem', 'loanflow.auth')
+      .should('contain', 'cypress-token')
   })
 
   it('mantém o formulário disponível após uma credencial inválida', () => {
@@ -120,7 +133,9 @@ describe('Autenticação e proteção de rotas', () => {
     cy.visit('/login')
     cy.get('[data-cy="demo-user-login"]').click().should('have.attr', 'aria-busy', 'true')
     cy.get('[data-cy="demo-admin-login"]').should('be.disabled')
-    cy.get('[data-cy="email-input"]').should('be.disabled').and('have.value', demoCredentials.user.email)
+    cy.get('[data-cy="email-input"]')
+      .should('be.disabled')
+      .and('have.value', demoCredentials.user.email)
     cy.wait('@demoLogin').its('request.body').should('deep.equal', demoCredentials.user)
     cy.wait('@getLoans')
 
@@ -131,7 +146,11 @@ describe('Autenticação e proteção de rotas', () => {
   it('entra como administrador demo e abre o backoffice', () => {
     const demoAdmin = { ...admin, name: 'Administrador Demo', email: demoCredentials.admin.email }
 
-    cy.intercept('POST', `${apiUrl}/auth/login`, response({ token: 'demo-admin-token', user: demoAdmin })).as('demoLogin')
+    cy.intercept(
+      'POST',
+      `${apiUrl}/auth/login`,
+      response({ token: 'demo-admin-token', user: demoAdmin }),
+    ).as('demoLogin')
     cy.intercept('GET', `${apiUrl}/admin/loans`, response({ loans: [] })).as('getAdminLoans')
 
     cy.visit('/login')

@@ -23,14 +23,23 @@ const confirmingInstallmentId = ref<string | null>(null)
 const loanId = computed(() => String(route.params.id))
 const loan = computed(() => details.value?.loan ?? null)
 const installments = computed(() => details.value?.installments ?? [])
-const paidInstallments = computed(() => installments.value.filter((installment) => installment.status === 'paid').length)
-const paymentProgress = computed(() => installments.value.length
-  ? Math.round((paidInstallments.value / installments.value.length) * 100)
-  : 0)
-const nextPendingInstallment = computed(() => installments.value
-  .filter((installment) => ['pending', 'overdue'].includes(installment.status))
-  .slice()
-  .sort((first, second) => new Date(first.due_date).getTime() - new Date(second.due_date).getTime())[0] ?? null)
+const paidInstallments = computed(
+  () => installments.value.filter((installment) => installment.status === 'paid').length,
+)
+const paymentProgress = computed(() =>
+  installments.value.length
+    ? Math.round((paidInstallments.value / installments.value.length) * 100)
+    : 0,
+)
+const nextPendingInstallment = computed(
+  () =>
+    installments.value
+      .filter((installment) => ['pending', 'overdue'].includes(installment.status))
+      .slice()
+      .sort(
+        (first, second) => new Date(first.due_date).getTime() - new Date(second.due_date).getTime(),
+      )[0] ?? null,
+)
 
 async function loadDetails() {
   loading.value = true
@@ -39,7 +48,8 @@ async function loadDetails() {
   try {
     details.value = await getLoan(loanId.value)
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível carregar o contrato.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível carregar o contrato.'
   } finally {
     loading.value = false
   }
@@ -65,7 +75,8 @@ async function confirmPayment() {
     await loadDetails()
     success.value = 'Parcela paga com sucesso.'
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível pagar a parcela.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível pagar a parcela.'
   } finally {
     payingId.value = null
     confirmingInstallmentId.value = null
@@ -76,12 +87,20 @@ onMounted(loadDetails)
 </script>
 
 <template>
-  <AppShell title="Detalhes do empréstimo" subtitle="Condições, decisão e cronograma em uma única leitura.">
+  <AppShell
+    title="Detalhes do empréstimo"
+    subtitle="Condições, decisão e cronograma em uma única leitura."
+  >
     <RouterLink class="back-link" :to="{ name: 'my-loans' }">
       <ArrowLeft :size="17" aria-hidden="true" />
       Voltar para empréstimos
     </RouterLink>
-    <EmptyState v-if="error && !details" title="Não foi possível carregar o contrato" :description="error" tone="error">
+    <EmptyState
+      v-if="error && !details"
+      title="Não foi possível carregar o contrato"
+      :description="error"
+      tone="error"
+    >
       <button class="button button--quiet" type="button" @click="loadDetails">
         <RefreshCw :size="16" aria-hidden="true" />
         Tentar novamente
@@ -115,8 +134,14 @@ onMounted(loadDetails)
         </div>
         <div>
           <span class="eyebrow">Próximo vencimento</span>
-          <strong class="figure">{{ nextPendingInstallment ? formatDate(nextPendingInstallment.due_date) : '—' }}</strong>
-          <small class="figure">{{ nextPendingInstallment ? formatCurrency(nextPendingInstallment.amount) : 'Sem parcelas pendentes' }}</small>
+          <strong class="figure">{{
+            nextPendingInstallment ? formatDate(nextPendingInstallment.due_date) : '—'
+          }}</strong>
+          <small class="figure">{{
+            nextPendingInstallment
+              ? formatCurrency(nextPendingInstallment.amount)
+              : 'Sem parcelas pendentes'
+          }}</small>
         </div>
         <div class="detail-status">
           <span class="eyebrow">Situação</span>
@@ -137,11 +162,19 @@ onMounted(loadDetails)
           <span class="eyebrow">Cobranças</span>
           <h2>Parcelas</h2>
         </div>
-        <div v-if="installments.length" class="payment-progress" aria-label="Progresso de pagamento">
+        <div
+          v-if="installments.length"
+          class="payment-progress"
+          aria-label="Progresso de pagamento"
+        >
           <span>{{ paidInstallments }} de {{ installments.length }} pagas</span>
           <span class="route-bar">
             <progress :value="paymentProgress" max="100">{{ paymentProgress }}%</progress>
-            <span class="route-bar__node" aria-hidden="true" :style="{ left: `${paymentProgress}%` }"></span>
+            <span
+              class="route-bar__node"
+              aria-hidden="true"
+              :style="{ left: `${paymentProgress}%` }"
+            ></span>
           </span>
         </div>
       </section>

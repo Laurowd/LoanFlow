@@ -13,12 +13,14 @@ const request = {
   creditScore: 690,
 };
 
-function repository(overrides: Partial<{
-  create(data: CreateUserData): Promise<unknown>;
-  findByEmail(email: string): Promise<unknown>;
-  findByCpf(cpf: string): Promise<unknown>;
-  findById(id: string): Promise<unknown>;
-}> = {}) {
+function repository(
+  overrides: Partial<{
+    create(data: CreateUserData): Promise<unknown>;
+    findByEmail(email: string): Promise<unknown>;
+    findByCpf(cpf: string): Promise<unknown>;
+    findById(id: string): Promise<unknown>;
+  }> = {},
+) {
   return {
     async create(data: CreateUserData) {
       return data;
@@ -46,46 +48,54 @@ function expectConflict(code: string) {
 }
 
 test('rejects an email that is already registered', async () => {
-  const service = new UserService(repository({
-    async findByEmail() {
-      return { id: 'existing-user' };
-    },
-  }));
+  const service = new UserService(
+    repository({
+      async findByEmail() {
+        return { id: 'existing-user' };
+      },
+    }),
+  );
 
   await assert.rejects(service.createUser(request), expectConflict('EMAIL_ALREADY_REGISTERED'));
 });
 
 test('rejects a CPF that is already registered', async () => {
-  const service = new UserService(repository({
-    async findByCpf() {
-      return { id: 'existing-user' };
-    },
-  }));
+  const service = new UserService(
+    repository({
+      async findByCpf() {
+        return { id: 'existing-user' };
+      },
+    }),
+  );
 
   await assert.rejects(service.createUser(request), expectConflict('CPF_ALREADY_REGISTERED'));
 });
 
 test('maps a concurrent CPF unique violation to a conflict', async () => {
-  const service = new UserService(repository({
-    async create() {
-      throw Object.assign(new Error('duplicate key'), {
-        code: '23505',
-        constraint_name: 'users_cpf_key',
-      });
-    },
-  }));
+  const service = new UserService(
+    repository({
+      async create() {
+        throw Object.assign(new Error('duplicate key'), {
+          code: '23505',
+          constraint_name: 'users_cpf_key',
+        });
+      },
+    }),
+  );
 
   await assert.rejects(service.createUser(request), expectConflict('CPF_ALREADY_REGISTERED'));
 });
 
 test('normalizes email and CPF before persistence', async () => {
   let persisted: CreateUserData | undefined;
-  const service = new UserService(repository({
-    async create(data) {
-      persisted = data;
-      return data;
-    },
-  }));
+  const service = new UserService(
+    repository({
+      async create(data) {
+        persisted = data;
+        return data;
+      },
+    }),
+  );
 
   await service.createUser({
     ...request,
@@ -99,12 +109,14 @@ test('normalizes email and CPF before persistence', async () => {
 
 test('always persists public registrations as users even when role admin is injected', async () => {
   let persisted: CreateUserData | undefined;
-  const service = new UserService(repository({
-    async create(data) {
-      persisted = data;
-      return data;
-    },
-  }));
+  const service = new UserService(
+    repository({
+      async create(data) {
+        persisted = data;
+        return data;
+      },
+    }),
+  );
   const maliciousRequest = { ...request, role: 'admin' as const };
 
   await service.createUser(maliciousRequest);

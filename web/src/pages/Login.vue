@@ -36,7 +36,8 @@ const canSubmit = computed(
 async function authenticate(credentials: LoginPayload) {
   const session = await auth.login(credentials)
   const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : undefined
-  const fallback = session.user.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'user-dashboard' }
+  const fallback =
+    session.user.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'user-dashboard' }
   await router.push(redirect ?? fallback)
 }
 
@@ -71,7 +72,10 @@ async function enterDemo(role: UserRole) {
   try {
     await authenticate(credentials)
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível acessar a demonstração.'
+    error.value =
+      requestError instanceof Error
+        ? requestError.message
+        : 'Não foi possível acessar a demonstração.'
   } finally {
     demoLoading.value = null
   }
@@ -142,8 +146,8 @@ async function enterDemo(role: UserRole) {
             v-model="password"
             name="password"
             data-cy="password-input"
-          :type="showPassword ? 'text' : 'password'"
-          maxlength="72"
+            :type="showPassword ? 'text' : 'password'"
+            maxlength="72"
             autocomplete="current-password"
             placeholder="Mínimo de 6 caracteres"
             required
@@ -163,7 +167,9 @@ async function enterDemo(role: UserRole) {
             <Eye v-else :size="18" aria-hidden="true" />
           </button>
         </span>
-        <small id="login-password-hint" class="field-hint">Use a senha cadastrada para sua conta.</small>
+        <small id="login-password-hint" class="field-hint"
+          >Use a senha cadastrada para sua conta.</small
+        >
       </label>
 
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
@@ -201,7 +207,11 @@ async function enterDemo(role: UserRole) {
           @click="enterDemo('admin')"
         >
           <ShieldCheck :size="18" aria-hidden="true" />
-          {{ demoLoading === 'admin' ? 'Entrando como administrador…' : 'Entrar como administrador demo' }}
+          {{
+            demoLoading === 'admin'
+              ? 'Entrando como administrador…'
+              : 'Entrar como administrador demo'
+          }}
         </button>
       </div>
     </section>

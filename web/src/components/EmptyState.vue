@@ -2,21 +2,30 @@
 import { FileSearch } from '@lucide/vue'
 import { computed, type Component } from 'vue'
 
-const props = withDefaults(defineProps<{
-  title: string
-  description?: string
-  icon?: Component
-  tone?: 'default' | 'error'
-}>(), {
-  tone: 'default',
-})
+const props = withDefaults(
+  defineProps<{
+    title: string
+    description?: string
+    icon?: Component
+    tone?: 'default' | 'error'
+  }>(),
+  {
+    tone: 'default',
+  },
+)
 
 const resolvedIcon = computed(() => props.icon ?? FileSearch)
 </script>
 
 <template>
-  <section class="empty-state" :class="`empty-state--${tone}`" :role="tone === 'error' ? 'alert' : undefined">
-    <span class="empty-state__icon"><component :is="resolvedIcon" :size="22" aria-hidden="true" /></span>
+  <section
+    class="empty-state"
+    :class="`empty-state--${tone}`"
+    :role="tone === 'error' ? 'alert' : undefined"
+  >
+    <span class="empty-state__icon"
+      ><component :is="resolvedIcon" :size="22" aria-hidden="true"
+    /></span>
     <div>
       <h2>{{ title }}</h2>
       <p v-if="description">{{ description }}</p>

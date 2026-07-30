@@ -42,11 +42,18 @@ export class AdminLoanController {
     }
   }
 
-  async reject(request: FastifyRequest<{ Params: LoanParams; Body: RejectBody }>, reply: FastifyReply) {
+  async reject(
+    request: FastifyRequest<{ Params: LoanParams; Body: RejectBody }>,
+    reply: FastifyReply,
+  ) {
     const { reason } = request.body;
 
     try {
-      const loan = await this.loanService.rejectLoan(request.params.id, request.user.userId, reason.trim());
+      const loan = await this.loanService.rejectLoan(
+        request.params.id,
+        request.user.userId,
+        reason.trim(),
+      );
       return reply.status(200).send({ loan });
     } catch (error) {
       const statusCode = error instanceof AppError ? error.statusCode : 500;

@@ -14,7 +14,9 @@ const loading = ref(true)
 const error = ref('')
 
 const pendingLoans = computed(() => loans.value.filter((loan) => loan.status === 'pending_review'))
-const approvedLoans = computed(() => loans.value.filter((loan) => ['approved', 'auto_approved', 'active'].includes(loan.status)))
+const approvedLoans = computed(() =>
+  loans.value.filter((loan) => ['approved', 'auto_approved', 'active'].includes(loan.status)),
+)
 const rejectedLoans = computed(() => loans.value.filter((loan) => loan.status === 'rejected'))
 const highRiskLoans = computed(() =>
   pendingLoans.value.filter((loan) => {
@@ -32,7 +34,8 @@ async function loadDashboard() {
   try {
     loans.value = await getAdminLoans()
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível carregar a operação.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível carregar a operação.'
   } finally {
     loading.value = false
   }
@@ -48,9 +51,25 @@ onMounted(loadDashboard)
     section="admin"
   >
     <div v-if="!loading && !error" class="dashboard-grid dashboard-grid--four">
-      <MetricCard label="Pendentes" :value="pendingLoans.length" description="Aguardando decisão manual." :icon="Clock3" tone="warning" />
-      <MetricCard label="Aprovados" :value="approvedLoans.length" description="Liberados pela regra ou pela operação." :icon="CircleCheck" />
-      <MetricCard label="Rejeitados" :value="rejectedLoans.length" description="Decisões negativas registradas." :icon="CircleX" />
+      <MetricCard
+        label="Pendentes"
+        :value="pendingLoans.length"
+        description="Aguardando decisão manual."
+        :icon="Clock3"
+        tone="warning"
+      />
+      <MetricCard
+        label="Aprovados"
+        :value="approvedLoans.length"
+        description="Liberados pela regra ou pela operação."
+        :icon="CircleCheck"
+      />
+      <MetricCard
+        label="Rejeitados"
+        :value="rejectedLoans.length"
+        description="Decisões negativas registradas."
+        :icon="CircleX"
+      />
       <MetricCard
         label="Atenção de risco"
         :value="highRiskLoans.length"
@@ -71,7 +90,12 @@ onMounted(loadDashboard)
       </RouterLink>
     </section>
 
-    <EmptyState v-if="error" title="Não foi possível carregar a operação" :description="error" tone="error">
+    <EmptyState
+      v-if="error"
+      title="Não foi possível carregar a operação"
+      :description="error"
+      tone="error"
+    >
       <button class="button button--quiet" type="button" @click="loadDashboard">
         <RefreshCw :size="16" aria-hidden="true" />
         Tentar novamente

@@ -45,7 +45,10 @@ async function simulate() {
   try {
     const requestedAmount = amount.value
     const requestedInstallments = installments.value
-    const result = await simulateLoan({ amount: requestedAmount, installments: requestedInstallments })
+    const result = await simulateLoan({
+      amount: requestedAmount,
+      installments: requestedInstallments,
+    })
 
     if (amount.value === requestedAmount && installments.value === requestedInstallments) {
       simulation.value = result
@@ -66,10 +69,14 @@ async function createLoan() {
   error.value = ''
 
   try {
-    const result = await requestLoan({ amount: simulation.value.amount, installments: simulation.value.installments })
+    const result = await requestLoan({
+      amount: simulation.value.amount,
+      installments: simulation.value.installments,
+    })
     await router.push({ name: 'loan-details', params: { id: result.loan.id } })
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível solicitar.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível solicitar.'
   } finally {
     requesting.value = false
   }
@@ -121,7 +128,9 @@ async function createLoan() {
               min="1"
               max="36"
               :disabled="loading || requesting"
-              :aria-invalid="!Number.isInteger(installments) || installments < 1 || installments > 36"
+              :aria-invalid="
+                !Number.isInteger(installments) || installments < 1 || installments > 36
+              "
             />
             <small class="field-hint">Escolha entre 1 e 36 parcelas.</small>
             <div class="installment-presets" role="group" aria-label="Prazos sugeridos">
@@ -164,7 +173,10 @@ async function createLoan() {
           <div class="result-header">
             <div>
               <span class="eyebrow">Resultado da simulação</span>
-              <h2><span class="figure">{{ formatCurrency(simulation.installmentValue) }}</span> <small>/ mês</small></h2>
+              <h2>
+                <span class="figure">{{ formatCurrency(simulation.installmentValue) }}</span>
+                <small>/ mês</small>
+              </h2>
             </div>
             <StatusBadge :status="simulation.decision.status" />
           </div>
@@ -188,7 +200,9 @@ async function createLoan() {
             </div>
             <div>
               <dt>Comprometimento</dt>
-              <dd class="figure">{{ formatPercent(simulation.decision.incomeCommitment, true) }}</dd>
+              <dd class="figure">
+                {{ formatPercent(simulation.decision.incomeCommitment, true) }}
+              </dd>
             </div>
           </dl>
 
@@ -201,8 +215,16 @@ async function createLoan() {
           </div>
 
           <div class="result-action">
-            <p>Ao continuar, esta simulação será registrada como solicitação e seguirá a política de crédito.</p>
-            <button class="button button--primary" type="button" :disabled="requesting" @click="createLoan">
+            <p>
+              Ao continuar, esta simulação será registrada como solicitação e seguirá a política de
+              crédito.
+            </p>
+            <button
+              class="button button--primary"
+              type="button"
+              :disabled="requesting"
+              @click="createLoan"
+            >
               {{ requesting ? 'Enviando solicitação…' : 'Solicitar agora' }}
               <ArrowRight v-if="!requesting" :size="17" aria-hidden="true" />
             </button>
@@ -213,7 +235,10 @@ async function createLoan() {
           <span><Calculator :size="24" aria-hidden="true" /></span>
           <div>
             <h2>Seu resultado aparece aqui</h2>
-            <p>Preencha as condições ao lado para ver parcela, valor total e leitura da política de crédito.</p>
+            <p>
+              Preencha as condições ao lado para ver parcela, valor total e leitura da política de
+              crédito.
+            </p>
           </div>
         </div>
       </section>

@@ -30,7 +30,9 @@ function uniqueUserConflict(error: unknown) {
   }
 
   const databaseError = error as DatabaseError;
-  const constraint = String(databaseError.constraint_name ?? databaseError.constraint ?? '').toLowerCase();
+  const constraint = String(
+    databaseError.constraint_name ?? databaseError.constraint ?? '',
+  ).toLowerCase();
 
   if (constraint.includes('cpf')) {
     return new AppError('CPF already registered', 409, 'CPF_ALREADY_REGISTERED');

@@ -155,10 +155,7 @@ test('runs the complete customer and admin loan lifecycle against PostgreSQL', a
     },
     0,
   );
-  assert.equal(
-    installmentTotalInCents,
-    Math.round(Number(automaticLoan.loan.total_payable) * 100),
-  );
+  assert.equal(installmentTotalInCents, Math.round(Number(automaticLoan.loan.total_payable) * 100));
 
   const installmentId = automaticLoan.installments[0].id as string;
   const firstPaymentResponse = await app.inject({
@@ -207,9 +204,7 @@ test('runs the complete customer and admin loan lifecycle against PostgreSQL', a
 
   assertStatus(adminListResponse, 200);
   assert.equal(
-    adminListResponse.json().loans.some(
-      (loan: { id: string }) => loan.id === pendingLoan.loan.id,
-    ),
+    adminListResponse.json().loans.some((loan: { id: string }) => loan.id === pendingLoan.loan.id),
     true,
   );
 

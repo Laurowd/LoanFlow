@@ -1,14 +1,8 @@
 ﻿import type { FastifyInstance } from 'fastify';
 import { UserController } from '../controllers/user-controller.js';
 import { authMiddleware } from '../middlewares/auth-middleware.js';
-import {
-  createSchemaErrorFormatter,
-  createUserBodySchema,
-} from '../shared/validation.js';
-import {
-  bearerSecurity,
-  openApiRefs,
-} from '../shared/openapi.js';
+import { createSchemaErrorFormatter, createUserBodySchema } from '../shared/validation.js';
+import { bearerSecurity, openApiRefs } from '../shared/openapi.js';
 
 interface CreateUserBody {
   name: string;

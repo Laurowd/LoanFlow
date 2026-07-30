@@ -1,5 +1,6 @@
 const decisionReasonCopy: Record<string, string> = {
-  'Loan matched automatic approval criteria.': 'Proposta aprovada automaticamente pelos critérios de crédito.',
+  'Loan matched automatic approval criteria.':
+    'Proposta aprovada automaticamente pelos critérios de crédito.',
   'Loan requires manual admin review.': 'Proposta encaminhada para análise manual.',
 }
 

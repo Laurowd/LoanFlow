@@ -37,8 +37,12 @@ describe('Jornada de empréstimo do cliente', () => {
         decision,
       }),
     ).as('simulateLoan')
-    cy.intercept('POST', `${apiUrl}/loans`, response({ loan, installments, decision }, 201)).as('createLoan')
-    cy.intercept('GET', `${apiUrl}/loans/${loan.id}`, response({ loan, installments })).as('getLoan')
+    cy.intercept('POST', `${apiUrl}/loans`, response({ loan, installments, decision }, 201)).as(
+      'createLoan',
+    )
+    cy.intercept('GET', `${apiUrl}/loans/${loan.id}`, response({ loan, installments })).as(
+      'getLoan',
+    )
 
     cy.visitAs('/app/simulate', customer)
     cy.contains('label', 'Valor solicitado').find('input').clear().type('3500')
@@ -62,7 +66,9 @@ describe('Jornada de empréstimo do cliente', () => {
     cy.wait('@simulateLoan')
 
     cy.contains('button', 'Solicitar agora').click()
-    cy.wait('@createLoan').its('request.body').should('deep.equal', { amount: 3500, installments: 8 })
+    cy.wait('@createLoan')
+      .its('request.body')
+      .should('deep.equal', { amount: 3500, installments: 8 })
     cy.wait('@getLoan')
     cy.location('pathname').should('eq', `/app/loans/${loan.id}`)
     cy.contains('h1', 'Detalhes do empréstimo').should('be.visible')
@@ -102,9 +108,13 @@ describe('Jornada de empréstimo do cliente', () => {
 
     cy.intercept('GET', `${apiUrl}/loans/${loan.id}`, (request) => {
       detailsCalls += 1
-      request.reply(response(detailsCalls === 1
-        ? { loan, installments: [pendingInstallment] }
-        : { loan: paidLoan, installments: [paidInstallment] }))
+      request.reply(
+        response(
+          detailsCalls === 1
+            ? { loan, installments: [pendingInstallment] }
+            : { loan: paidLoan, installments: [paidInstallment] },
+        ),
+      )
     }).as('getLoan')
     cy.intercept(
       'POST',
@@ -114,15 +124,19 @@ describe('Jornada de empréstimo do cliente', () => {
 
     cy.visitAs(`/app/loans/${loan.id}`, customer)
     cy.wait('@getLoan')
-    cy.contains('tr', '#1').as('installmentRow').within(() => {
-      cy.contains('Pendente').should('be.visible')
-      cy.contains('button', 'Pagar').click()
-    })
+    cy.contains('tr', '#1')
+      .as('installmentRow')
+      .within(() => {
+        cy.contains('Pendente').should('be.visible')
+        cy.contains('button', 'Pagar').click()
+      })
 
     cy.contains('[role="alertdialog"]', 'Confirmar pagamento').should('be.visible')
     cy.contains('[role="alertdialog"] button', 'Confirmar pagamento').click()
 
-    cy.wait('@payInstallment').its('request.headers.authorization').should('eq', 'Bearer cypress-token')
+    cy.wait('@payInstallment')
+      .its('request.headers.authorization')
+      .should('eq', 'Bearer cypress-token')
     cy.wait('@getLoan')
     cy.contains('Quitado').should('be.visible')
     cy.contains('.form-success', 'Parcela paga com sucesso.').should('be.visible')

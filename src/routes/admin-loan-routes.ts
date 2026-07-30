@@ -8,10 +8,7 @@ import {
   rejectLoanBodySchema,
   uuidParamsSchema,
 } from '../shared/validation.js';
-import {
-  bearerSecurity,
-  openApiRefs,
-} from '../shared/openapi.js';
+import { bearerSecurity, openApiRefs } from '../shared/openapi.js';
 
 interface LoanParams {
   id: string;
@@ -71,8 +68,7 @@ export async function adminLoanRoutes(app: FastifyInstance) {
       schema: {
         tags: ['Administração'],
         summary: 'Consultar proposta',
-        description:
-          'Retorna os dados do cliente, da proposta e do cronograma para análise.',
+        description: 'Retorna os dados do cliente, da proposta e do cronograma para análise.',
         operationId: 'getAdminLoan',
         security: bearerSecurity,
         params: uuidParamsSchema,
@@ -99,8 +95,7 @@ export async function adminLoanRoutes(app: FastifyInstance) {
       schema: {
         tags: ['Administração'],
         summary: 'Aprovar proposta',
-        description:
-          'Aprova atomicamente uma proposta pendente e cria seu cronograma de parcelas.',
+        description: 'Aprova atomicamente uma proposta pendente e cria seu cronograma de parcelas.',
         operationId: 'approveLoan',
         security: bearerSecurity,
         params: uuidParamsSchema,
@@ -127,8 +122,7 @@ export async function adminLoanRoutes(app: FastifyInstance) {
       schema: {
         tags: ['Administração'],
         summary: 'Rejeitar proposta',
-        description:
-          'Rejeita uma proposta pendente e registra a justificativa administrativa.',
+        description: 'Rejeita uma proposta pendente e registra a justificativa administrativa.',
         operationId: 'rejectLoan',
         security: bearerSecurity,
         params: uuidParamsSchema,

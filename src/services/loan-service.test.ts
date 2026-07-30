@@ -1,11 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type postgres from 'postgres';
-import {
-  addMonthsClamped,
-  LoanService,
-  splitAmountIntoInstallments,
-} from './loan-service.js';
+import { addMonthsClamped, LoanService, splitAmountIntoInstallments } from './loan-service.js';
 import {
   LoanRepository,
   type CreateInstallmentDTO,
@@ -31,16 +27,7 @@ function createUserRepository() {
 test('splits the total into installments without losing or adding cents', () => {
   const amounts = splitAmountIntoInstallments(3675, 8);
 
-  assert.deepEqual(amounts, [
-    459.38,
-    459.38,
-    459.38,
-    459.38,
-    459.38,
-    459.38,
-    459.38,
-    459.34,
-  ]);
+  assert.deepEqual(amounts, [459.38, 459.38, 459.38, 459.38, 459.38, 459.38, 459.38, 459.34]);
   assert.equal(
     amounts.reduce((total, amount) => total + Math.round(amount * 100), 0),
     367_500,
@@ -57,10 +44,7 @@ test('clamps monthly due dates to the last valid day without skipping a month', 
     [february.getFullYear(), february.getMonth(), february.getDate()],
     [2025, 1, 28],
   );
-  assert.deepEqual(
-    [march.getFullYear(), march.getMonth(), march.getDate()],
-    [2025, 2, 31],
-  );
+  assert.deepEqual([march.getFullYear(), march.getMonth(), march.getDate()], [2025, 2, 31]);
   assert.deepEqual(
     [leapFebruary.getFullYear(), leapFebruary.getMonth(), leapFebruary.getDate()],
     [2024, 1, 29],
@@ -185,9 +169,7 @@ test('turns a lost concurrent approval race into a domain conflict', async () =>
   await assert.rejects(
     service.approveLoan('loan-1', 'admin-1'),
     (error: unknown) =>
-      error instanceof AppError &&
-      error.statusCode === 400 &&
-      error.code === 'LOAN_NOT_PENDING',
+      error instanceof AppError && error.statusCode === 400 && error.code === 'LOAN_NOT_PENDING',
   );
 });
 

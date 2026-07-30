@@ -1,11 +1,14 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
-  label?: string
-  cards?: number
-}>(), {
-  label: 'Carregando dados',
-  cards: 3,
-})
+withDefaults(
+  defineProps<{
+    label?: string
+    cards?: number
+  }>(),
+  {
+    label: 'Carregando dados',
+    cards: 3,
+  },
+)
 </script>
 
 <template>
@@ -64,7 +67,11 @@ withDefaults(defineProps<{
 }
 
 @keyframes loading-sweep {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(230%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(230%);
+  }
 }
 </style>

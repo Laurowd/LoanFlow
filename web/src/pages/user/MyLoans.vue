@@ -21,10 +21,14 @@ const filters: Array<{ label: string; value: string; statuses?: Loan['status'][]
   { label: 'Rejeitados', value: 'rejected', statuses: ['rejected'] },
 ]
 
-const activeFilter = computed(() => filters.find((filter) => filter.value === statusFilter.value) ?? filters[0])
-const filteredLoans = computed(() => activeFilter.value.statuses
-  ? loans.value.filter((loan) => activeFilter.value.statuses?.includes(loan.status))
-  : loans.value)
+const activeFilter = computed(
+  () => filters.find((filter) => filter.value === statusFilter.value) ?? filters[0],
+)
+const filteredLoans = computed(() =>
+  activeFilter.value.statuses
+    ? loans.value.filter((loan) => activeFilter.value.statuses?.includes(loan.status))
+    : loans.value,
+)
 
 async function loadLoans() {
   loading.value = true
@@ -33,7 +37,10 @@ async function loadLoans() {
   try {
     loans.value = await getMyLoans()
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível carregar empréstimos.'
+    error.value =
+      requestError instanceof Error
+        ? requestError.message
+        : 'Não foi possível carregar empréstimos.'
   } finally {
     loading.value = false
   }
@@ -43,7 +50,10 @@ onMounted(loadLoans)
 </script>
 
 <template>
-  <AppShell title="Meus empréstimos" subtitle="Veja cada proposta, decisão e situação de pagamento.">
+  <AppShell
+    title="Meus empréstimos"
+    subtitle="Veja cada proposta, decisão e situação de pagamento."
+  >
     <div class="toolbar">
       <div class="segmented-control" aria-label="Filtrar empréstimos">
         <button
@@ -55,7 +65,11 @@ onMounted(loadLoans)
           @click="statusFilter = filter.value"
         >
           {{ filter.label }}
-          <span>{{ filter.statuses ? loans.filter((loan) => filter.statuses?.includes(loan.status)).length : loans.length }}</span>
+          <span>{{
+            filter.statuses
+              ? loans.filter((loan) => filter.statuses?.includes(loan.status)).length
+              : loans.length
+          }}</span>
         </button>
       </div>
       <RouterLink class="button button--primary" :to="{ name: 'loan-simulation' }">
@@ -64,7 +78,12 @@ onMounted(loadLoans)
       </RouterLink>
     </div>
 
-    <EmptyState v-if="error" title="Não foi possível carregar seus empréstimos" :description="error" tone="error">
+    <EmptyState
+      v-if="error"
+      title="Não foi possível carregar seus empréstimos"
+      :description="error"
+      tone="error"
+    >
       <button class="button button--quiet" type="button" @click="loadLoans">
         <RefreshCw :size="16" aria-hidden="true" />
         Tentar novamente

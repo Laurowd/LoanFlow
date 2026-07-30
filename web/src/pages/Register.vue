@@ -69,9 +69,12 @@ async function submit() {
     })
 
     const session = await auth.login({ email: email.value.trim(), password: password.value })
-    await router.push(session.user.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'user-dashboard' })
+    await router.push(
+      session.user.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'user-dashboard' },
+    )
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível criar a conta.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível criar a conta.'
   } finally {
     loading.value = false
   }
@@ -159,7 +162,9 @@ async function submit() {
                 <Eye v-else :size="18" aria-hidden="true" />
               </button>
             </span>
-            <small id="register-password-hint" class="field-hint">Use pelo menos 6 caracteres.</small>
+            <small id="register-password-hint" class="field-hint"
+              >Use pelo menos 6 caracteres.</small
+            >
           </label>
 
           <label class="field-span" for="register-cpf">
@@ -179,7 +184,9 @@ async function submit() {
               :aria-invalid="Boolean(cpf && cpfDigits.length !== 11)"
               @input="updateCpf"
             />
-            <small id="register-cpf-hint" class="field-hint">Digite os 11 números; a máscara é aplicada automaticamente.</small>
+            <small id="register-cpf-hint" class="field-hint"
+              >Digite os 11 números; a máscara é aplicada automaticamente.</small
+            >
           </label>
         </div>
       </fieldset>
@@ -202,11 +209,17 @@ async function submit() {
                 step="0.01"
                 required
                 aria-describedby="register-income-hint"
-                :aria-invalid="!Number.isFinite(monthlyIncomeValue) || monthlyIncomeValue <= 0 || monthlyIncomeValue > 10000000"
+                :aria-invalid="
+                  !Number.isFinite(monthlyIncomeValue) ||
+                  monthlyIncomeValue <= 0 ||
+                  monthlyIncomeValue > 10000000
+                "
                 @input="error = ''"
               />
             </span>
-            <small id="register-income-hint" class="field-hint">Usada no cálculo de comprometimento.</small>
+            <small id="register-income-hint" class="field-hint"
+              >Usada no cálculo de comprometimento.</small
+            >
           </label>
 
           <label for="register-score">
@@ -222,10 +235,16 @@ async function submit() {
               step="1"
               required
               aria-describedby="register-score-hint"
-              :aria-invalid="!Number.isInteger(creditScoreValue) || creditScoreValue <= 0 || creditScoreValue > 1000"
+              :aria-invalid="
+                !Number.isInteger(creditScoreValue) ||
+                creditScoreValue <= 0 ||
+                creditScoreValue > 1000
+              "
               @input="error = ''"
             />
-            <small id="register-score-hint" class="field-hint">Valor simulado entre 1 e 1000.</small>
+            <small id="register-score-hint" class="field-hint"
+              >Valor simulado entre 1 e 1000.</small
+            >
           </label>
         </div>
       </fieldset>
@@ -320,5 +339,4 @@ legend {
   color: var(--color-accent);
   font-weight: 750;
 }
-
 </style>

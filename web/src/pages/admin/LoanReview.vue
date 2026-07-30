@@ -19,7 +19,12 @@ import EmptyState from '../../components/EmptyState.vue'
 import InstallmentTable from '../../components/InstallmentTable.vue'
 import LoadingSkeleton from '../../components/LoadingSkeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
-import { approveLoan, getAdminLoan, rejectLoan, type LoanDetails } from '../../services/loan-service'
+import {
+  approveLoan,
+  getAdminLoan,
+  rejectLoan,
+  type LoanDetails,
+} from '../../services/loan-service'
 import { formatCurrency, formatDate, formatPercent, shortId } from '../../shared/formatters'
 import { formatDecisionReason } from '../../shared/loan-copy'
 
@@ -62,7 +67,9 @@ const riskLevel = computed(() => {
   return 'Alto'
 })
 
-const riskTone = computed(() => riskLevel.value === 'Alto' ? 'high' : riskLevel.value === 'Moderado' ? 'medium' : 'low')
+const riskTone = computed(() =>
+  riskLevel.value === 'Alto' ? 'high' : riskLevel.value === 'Moderado' ? 'medium' : 'low',
+)
 const canDecide = computed(() => loan.value?.status === 'pending_review' && !savingAction.value)
 const policyCriteria = computed(() => [
   {
@@ -86,7 +93,8 @@ async function loadDetails() {
   try {
     details.value = await getAdminLoan(loanId.value)
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível carregar a proposta.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível carregar a proposta.'
   } finally {
     loading.value = false
   }
@@ -135,7 +143,8 @@ async function confirmDecision() {
       success.value = 'Proposta rejeitada e justificativa registrada.'
     }
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível registrar a decisão.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível registrar a decisão.'
   } finally {
     savingAction.value = null
     confirmingAction.value = null
@@ -156,7 +165,12 @@ onMounted(loadDetails)
       Voltar para a fila
     </RouterLink>
 
-    <EmptyState v-if="error && !details" title="Não foi possível carregar a proposta" :description="error" tone="error">
+    <EmptyState
+      v-if="error && !details"
+      title="Não foi possível carregar a proposta"
+      :description="error"
+      tone="error"
+    >
       <button class="button button--quiet" type="button" @click="loadDetails">
         <RefreshCw :size="16" aria-hidden="true" />
         Tentar novamente
@@ -193,7 +207,11 @@ onMounted(loadDetails)
         <div class="risk-summary" :class="`risk-summary--${riskTone}`">
           <span class="eyebrow">Risco estimado</span>
           <strong>{{ riskLevel }}</strong>
-          <small class="figure">{{ incomeCommitment === null ? 'Dados insuficientes' : `${formatPercent(incomeCommitment, true)} da renda` }}</small>
+          <small class="figure">{{
+            incomeCommitment === null
+              ? 'Dados insuficientes'
+              : `${formatPercent(incomeCommitment, true)} da renda`
+          }}</small>
         </div>
         <div class="detail-status">
           <span class="eyebrow">Situação</span>
@@ -218,11 +236,15 @@ onMounted(loadDetails)
               </div>
               <div>
                 <dt>Renda mensal</dt>
-                <dd class="figure">{{ loan.user_monthly_income ? formatCurrency(loan.user_monthly_income) : '—' }}</dd>
+                <dd class="figure">
+                  {{ loan.user_monthly_income ? formatCurrency(loan.user_monthly_income) : '—' }}
+                </dd>
               </div>
               <div>
                 <dt>Comprometimento</dt>
-                <dd class="figure">{{ incomeCommitment === null ? '—' : formatPercent(incomeCommitment, true) }}</dd>
+                <dd class="figure">
+                  {{ incomeCommitment === null ? '—' : formatPercent(incomeCommitment, true) }}
+                </dd>
               </div>
             </dl>
             <div class="criteria-review">
@@ -231,13 +253,25 @@ onMounted(loadDetails)
                 <li
                   v-for="criterion in policyCriteria"
                   :key="criterion.label"
-                  :class="criterion.met === true ? 'criterion--met' : criterion.met === false ? 'criterion--failed' : 'criterion--unknown'"
+                  :class="
+                    criterion.met === true
+                      ? 'criterion--met'
+                      : criterion.met === false
+                        ? 'criterion--failed'
+                        : 'criterion--unknown'
+                  "
                 >
                   <Check v-if="criterion.met === true" :size="16" aria-hidden="true" />
                   <X v-else-if="criterion.met === false" :size="16" aria-hidden="true" />
                   <Minus v-else :size="16" aria-hidden="true" />
                   <span>{{ criterion.label }}</span>
-                  <strong>{{ criterion.met === true ? 'Atendido' : criterion.met === false ? 'Não atendido' : 'Sem dados' }}</strong>
+                  <strong>{{
+                    criterion.met === true
+                      ? 'Atendido'
+                      : criterion.met === false
+                        ? 'Não atendido'
+                        : 'Sem dados'
+                  }}</strong>
                 </li>
               </ul>
             </div>
@@ -266,7 +300,9 @@ onMounted(loadDetails)
           </div>
 
           <template v-if="canDecide">
-            <p class="decision-guidance">Revise os indicadores ao lado. A justificativa é obrigatória somente para rejeição.</p>
+            <p class="decision-guidance">
+              Revise os indicadores ao lado. A justificativa é obrigatória somente para rejeição.
+            </p>
             <label class="form-grid" for="rejection-reason">
               Justificativa para rejeição
               <textarea
@@ -277,7 +313,9 @@ onMounted(loadDetails)
                 placeholder="Registre de forma objetiva o motivo da decisão"
                 @input="error = ''"
               />
-              <small class="field-hint">Use entre 3 e 1.000 caracteres. O texto será salvo como motivo da rejeição.</small>
+              <small class="field-hint"
+                >Use entre 3 e 1.000 caracteres. O texto será salvo como motivo da rejeição.</small
+              >
             </label>
             <div class="decision-actions">
               <button class="button button--primary" type="button" @click="requestApproval">
@@ -316,9 +354,11 @@ onMounted(loadDetails)
     <ConfirmDialog
       :open="Boolean(confirmingAction)"
       :title="confirmingAction === 'approve' ? 'Aprovar esta proposta?' : 'Rejeitar esta proposta?'"
-      :description="confirmingAction === 'approve'
-        ? 'A aprovação gerará o cronograma de parcelas e registrará sua decisão.'
-        : 'A rejeição será registrada com a justificativa informada.'"
+      :description="
+        confirmingAction === 'approve'
+          ? 'A aprovação gerará o cronograma de parcelas e registrará sua decisão.'
+          : 'A rejeição será registrada com a justificativa informada.'
+      "
       :confirm-label="confirmingAction === 'approve' ? 'Confirmar aprovação' : 'Confirmar rejeição'"
       :tone="confirmingAction === 'reject' ? 'danger' : 'primary'"
       :loading="Boolean(savingAction)"

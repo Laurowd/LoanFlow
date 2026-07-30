@@ -214,4 +214,3 @@ export class LoanService {
     return paidLoan ?? (await this.loanRepository.findById(loanId));
   }
 }
-

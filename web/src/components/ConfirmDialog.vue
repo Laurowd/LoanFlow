@@ -2,17 +2,20 @@
 import { CircleAlert, ShieldCheck, X } from '@lucide/vue'
 import { nextTick, ref, useId, watch } from 'vue'
 
-const props = withDefaults(defineProps<{
-  open: boolean
-  title: string
-  description: string
-  confirmLabel: string
-  tone?: 'primary' | 'danger'
-  loading?: boolean
-}>(), {
-  tone: 'primary',
-  loading: false,
-})
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    title: string
+    description: string
+    confirmLabel: string
+    tone?: 'primary' | 'danger'
+    loading?: boolean
+  }>(),
+  {
+    tone: 'primary',
+    loading: false,
+  },
+)
 
 const emit = defineEmits<{
   confirm: []
@@ -25,16 +28,20 @@ const confirmButton = ref<HTMLButtonElement | null>(null)
 const dialog = ref<HTMLElement | null>(null)
 let previouslyFocused: HTMLElement | null = null
 
-watch(() => props.open, async (open) => {
-  if (open) {
-    previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    await nextTick()
-    confirmButton.value?.focus()
-  } else {
-    previouslyFocused?.focus()
-    previouslyFocused = null
-  }
-})
+watch(
+  () => props.open,
+  async (open) => {
+    if (open) {
+      previouslyFocused =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null
+      await nextTick()
+      confirmButton.value?.focus()
+    } else {
+      previouslyFocused?.focus()
+      previouslyFocused = null
+    }
+  },
+)
 
 function cancel() {
   if (!props.loading) {
@@ -52,7 +59,9 @@ function handleKeydown(event: KeyboardEvent) {
     return
   }
 
-  const focusable = Array.from(dialog.value.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, textarea'))
+  const focusable = Array.from(
+    dialog.value.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, textarea'),
+  )
 
   if (!focusable.length) {
     return
@@ -83,7 +92,13 @@ function handleKeydown(event: KeyboardEvent) {
         :aria-describedby="descriptionId"
         @keydown="handleKeydown"
       >
-        <button class="confirm-dialog__close" type="button" :disabled="loading" aria-label="Fechar" @click="cancel">
+        <button
+          class="confirm-dialog__close"
+          type="button"
+          :disabled="loading"
+          aria-label="Fechar"
+          @click="cancel"
+        >
           <X :size="20" aria-hidden="true" />
         </button>
         <span class="confirm-dialog__icon" :class="`confirm-dialog__icon--${tone}`">

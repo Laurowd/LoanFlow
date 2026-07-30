@@ -13,7 +13,9 @@ defineProps<{
   <main class="auth-layout">
     <section class="auth-story" aria-labelledby="auth-story-title">
       <div class="auth-story__top">
-        <span class="auth-brand"><LoanFlowMark class="auth-brand__mark" :size="36" /> LoanFlow</span>
+        <span class="auth-brand"
+          ><LoanFlowMark class="auth-brand__mark" :size="36" /> LoanFlow</span
+        >
         <span class="demo-badge">Ambiente demonstrativo</span>
       </div>
 
@@ -39,7 +41,9 @@ defineProps<{
 
     <section class="auth-form-panel">
       <div class="auth-mobile-header" aria-label="LoanFlow — ambiente demonstrativo">
-        <span class="auth-brand"><LoanFlowMark class="auth-brand__mark" :size="34" /> LoanFlow</span>
+        <span class="auth-brand"
+          ><LoanFlowMark class="auth-brand__mark" :size="34" /> LoanFlow</span
+        >
         <span class="demo-badge">Ambiente demo</span>
       </div>
 
@@ -211,8 +215,7 @@ defineProps<{
     min-height: 100vh;
     min-height: 100dvh;
     justify-content: flex-start;
-    padding:
-      max(var(--space-5), env(safe-area-inset-top))
+    padding: max(var(--space-5), env(safe-area-inset-top))
       max(var(--space-5), env(safe-area-inset-right))
       max(var(--space-6), env(safe-area-inset-bottom))
       max(var(--space-5), env(safe-area-inset-left));

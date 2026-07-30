@@ -84,13 +84,15 @@ export class DemoSeedService {
     });
 
     await Promise.all(
-      Array.from({ length: 6 }, (_, index) => this.repository.upsertInstallment({
-        loanId: activeLoanId,
-        installmentNumber: index + 1,
-        dueDate: futureDueDate(index + 1),
-        amount: 700,
-        status: 'pending',
-      })),
+      Array.from({ length: 6 }, (_, index) =>
+        this.repository.upsertInstallment({
+          loanId: activeLoanId,
+          installmentNumber: index + 1,
+          dueDate: futureDueDate(index + 1),
+          amount: 700,
+          status: 'pending',
+        }),
+      ),
     );
 
     return {

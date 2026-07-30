@@ -1,21 +1,27 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 
-withDefaults(defineProps<{
-  label: string
-  value: string | number
-  description?: string
-  icon?: Component
-  tone?: 'default' | 'accent' | 'warning' | 'danger'
-  featured?: boolean
-}>(), {
-  tone: 'default',
-  featured: false,
-})
+withDefaults(
+  defineProps<{
+    label: string
+    value: string | number
+    description?: string
+    icon?: Component
+    tone?: 'default' | 'accent' | 'warning' | 'danger'
+    featured?: boolean
+  }>(),
+  {
+    tone: 'default',
+    featured: false,
+  },
+)
 </script>
 
 <template>
-  <article class="metric-card" :class="[`metric-card--${tone}`, { 'metric-card--featured': featured }]">
+  <article
+    class="metric-card"
+    :class="[`metric-card--${tone}`, { 'metric-card--featured': featured }]"
+  >
     <div class="metric-card__heading">
       <span>{{ label }}</span>
       <component :is="icon" v-if="icon" :size="18" aria-hidden="true" />
@@ -40,7 +46,11 @@ withDefaults(defineProps<{
 
 .metric-card--featured {
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 62%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-accent) 12%, transparent),
+      transparent 62%
+    ),
     var(--color-surface-raised);
   border-color: var(--color-border-strong);
 }

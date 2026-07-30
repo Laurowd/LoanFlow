@@ -16,13 +16,16 @@ import { useAuthStore } from '../stores/auth-store'
 import LoanFlowMark from './LoanFlowMark.vue'
 import PageHeader from './PageHeader.vue'
 
-const props = withDefaults(defineProps<{
-  title: string
-  subtitle?: string
-  section?: 'client' | 'admin'
-}>(), {
-  section: 'client',
-})
+const props = withDefaults(
+  defineProps<{
+    title: string
+    subtitle?: string
+    section?: 'client' | 'admin'
+  }>(),
+  {
+    section: 'client',
+  },
+)
 
 interface NavigationItem {
   label: string
@@ -38,26 +41,60 @@ const drawerOpen = ref(false)
 
 const navLinks = computed<NavigationItem[]>(() => {
   const clientLinks: NavigationItem[] = [
-    { label: 'Visão geral', to: { name: 'user-dashboard' }, activeNames: ['user-dashboard'], icon: LayoutDashboard },
-    { label: 'Simular crédito', to: { name: 'loan-simulation' }, activeNames: ['loan-simulation'], icon: Calculator },
-    { label: 'Meus empréstimos', to: { name: 'my-loans' }, activeNames: ['my-loans', 'loan-details'], icon: FileText },
+    {
+      label: 'Visão geral',
+      to: { name: 'user-dashboard' },
+      activeNames: ['user-dashboard'],
+      icon: LayoutDashboard,
+    },
+    {
+      label: 'Simular crédito',
+      to: { name: 'loan-simulation' },
+      activeNames: ['loan-simulation'],
+      icon: Calculator,
+    },
+    {
+      label: 'Meus empréstimos',
+      to: { name: 'my-loans' },
+      activeNames: ['my-loans', 'loan-details'],
+      icon: FileText,
+    },
   ]
 
   const adminLinks: NavigationItem[] = [
-    { label: 'Visão da operação', to: { name: 'admin-dashboard' }, activeNames: ['admin-dashboard'], icon: LayoutDashboard },
-    { label: 'Fila de propostas', to: { name: 'admin-loans' }, activeNames: ['admin-loans', 'admin-loan-review'], icon: ClipboardCheck },
+    {
+      label: 'Visão da operação',
+      to: { name: 'admin-dashboard' },
+      activeNames: ['admin-dashboard'],
+      icon: LayoutDashboard,
+    },
+    {
+      label: 'Fila de propostas',
+      to: { name: 'admin-loans' },
+      activeNames: ['admin-loans', 'admin-loan-review'],
+      icon: ClipboardCheck,
+    },
   ]
 
   return props.section === 'admin' ? adminLinks : clientLinks
 })
 
-const homeRoute = computed(() => ({ name: props.section === 'admin' ? 'admin-dashboard' : 'user-dashboard' }))
-const pageEyebrow = computed(() => props.section === 'admin' ? 'Operação de crédito' : 'Área do cliente')
-const sectionLabel = computed(() => props.section === 'admin' ? 'Mesa de crédito' : 'Conta de crédito')
+const homeRoute = computed(() => ({
+  name: props.section === 'admin' ? 'admin-dashboard' : 'user-dashboard',
+}))
+const pageEyebrow = computed(() =>
+  props.section === 'admin' ? 'Operação de crédito' : 'Área do cliente',
+)
+const sectionLabel = computed(() =>
+  props.section === 'admin' ? 'Mesa de crédito' : 'Conta de crédito',
+)
 
-watch(() => route.fullPath, () => {
-  drawerOpen.value = false
-})
+watch(
+  () => route.fullPath,
+  () => {
+    drawerOpen.value = false
+  },
+)
 
 function handleEscape(event: KeyboardEvent) {
   if (event.key === 'Escape') {
@@ -107,7 +144,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
       />
     </Transition>
 
-    <aside id="app-navigation" class="sidebar" :class="{ 'sidebar--open': drawerOpen }" aria-label="Navegação principal">
+    <aside
+      id="app-navigation"
+      class="sidebar"
+      :class="{ 'sidebar--open': drawerOpen }"
+      aria-label="Navegação principal"
+    >
       <div class="sidebar__top">
         <RouterLink class="brand-lockup" :to="homeRoute" aria-label="LoanFlow, ir para o painel">
           <LoanFlowMark :size="38" />
@@ -116,7 +158,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
             <small>{{ sectionLabel }}</small>
           </span>
         </RouterLink>
-        <button class="sidebar__close" type="button" aria-label="Fechar menu" @click="drawerOpen = false">
+        <button
+          class="sidebar__close"
+          type="button"
+          aria-label="Fechar menu"
+          @click="drawerOpen = false"
+        >
           <X :size="22" aria-hidden="true" />
         </button>
       </div>
@@ -142,7 +189,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
 
       <div class="sidebar-footer">
         <div class="profile-chip">
-          <span class="profile-chip__avatar" aria-hidden="true">{{ auth.user?.name?.slice(0, 1).toUpperCase() ?? 'L' }}</span>
+          <span class="profile-chip__avatar" aria-hidden="true">{{
+            auth.user?.name?.slice(0, 1).toUpperCase() ?? 'L'
+          }}</span>
           <div>
             <strong>{{ auth.user?.name ?? 'Visitante' }}</strong>
             <small>{{ auth.user?.role === 'admin' ? 'Administrador' : 'Cliente' }}</small>
@@ -290,7 +339,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
   padding: 0.7rem 0.8rem;
   font-size: var(--font-size-sm);
   font-weight: 680;
-  transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .sidebar-nav a:hover {

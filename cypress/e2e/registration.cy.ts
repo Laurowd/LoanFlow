@@ -44,8 +44,14 @@ describe('Cadastro de cliente', () => {
   it('cria a conta, autentica e abre o painel do cliente', () => {
     const registeredUser = { ...customer, name: registration.name, email: registration.email }
 
-    cy.intercept('POST', `${apiUrl}/users`, response({ user: registeredUser }, 201)).as('createUser')
-    cy.intercept('POST', `${apiUrl}/auth/login`, response({ token: 'cypress-token', user: registeredUser })).as('login')
+    cy.intercept('POST', `${apiUrl}/users`, response({ user: registeredUser }, 201)).as(
+      'createUser',
+    )
+    cy.intercept(
+      'POST',
+      `${apiUrl}/auth/login`,
+      response({ token: 'cypress-token', user: registeredUser }),
+    ).as('login')
     cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] })).as('getLoans')
 
     cy.visit('/register')
@@ -53,12 +59,14 @@ describe('Cadastro de cliente', () => {
 
     cy.contains('button', 'Criar e entrar').should('not.be.disabled').click()
 
-    cy.wait('@createUser').its('request.body').should((body) => {
-      expect(body).to.deep.equal({ ...registration, password })
-      expect(body).not.to.have.property('role')
-      expect(body.monthlyIncome).to.be.a('number')
-      expect(body.creditScore).to.be.a('number')
-    })
+    cy.wait('@createUser')
+      .its('request.body')
+      .should((body) => {
+        expect(body).to.deep.equal({ ...registration, password })
+        expect(body).not.to.have.property('role')
+        expect(body.monthlyIncome).to.be.a('number')
+        expect(body.creditScore).to.be.a('number')
+      })
     cy.wait('@login').its('request.body').should('deep.equal', {
       email: registration.email,
       password,

@@ -1,9 +1,6 @@
 ﻿import type { FastifyInstance } from 'fastify';
 import { AuthController } from '../controllers/auth-controller.js';
-import {
-  createSchemaErrorFormatter,
-  loginBodySchema,
-} from '../shared/validation.js';
+import { createSchemaErrorFormatter, loginBodySchema } from '../shared/validation.js';
 import { openApiRefs } from '../shared/openapi.js';
 
 interface LoginBody {
@@ -20,8 +17,7 @@ export async function authRoutes(app: FastifyInstance) {
       schema: {
         tags: ['Autenticação'],
         summary: 'Autenticar usuário',
-        description:
-          'Valida e-mail e senha e retorna um JWT com validade de sete dias.',
+        description: 'Valida e-mail e senha e retorna um JWT com validade de sete dias.',
         operationId: 'login',
         body: loginBodySchema,
         response: {

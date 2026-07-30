@@ -17,12 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: "24"
+  NODE_VERSION: '24'
   DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/loanflow_test
-  DATABASE_SSL: "false"
+  DATABASE_SSL: 'false'
   JWT_SECRET: loanflow-ci-only-secret-not-for-production
-  ALLOW_DATABASE_RESET: "false"
-  DEMO_MODE: "false"
+  ALLOW_DATABASE_RESET: 'false'
+  DEMO_MODE: 'false'
 
 jobs:
   backend:
@@ -44,7 +44,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          CYPRESS_INSTALL_BINARY: "0"
+          CYPRESS_INSTALL_BINARY: '0'
 
       - name: Validate Prisma schema
         run: npm run db:validate
@@ -117,7 +117,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
         env:
-          CYPRESS_INSTALL_BINARY: "0"
+          CYPRESS_INSTALL_BINARY: '0'
 
       - name: Apply Prisma migrations
         run: npm run db:deploy
@@ -160,5 +160,5 @@ jobs:
         with:
           install: false
           start: npm run web:dev:e2e
-          wait-on: "http://127.0.0.1:5173"
+          wait-on: 'http://127.0.0.1:5173'
           wait-on-timeout: 120

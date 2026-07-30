@@ -6,10 +6,7 @@ import {
   loanBodySchema,
   uuidParamsSchema,
 } from '../shared/validation.js';
-import {
-  bearerSecurity,
-  openApiRefs,
-} from '../shared/openapi.js';
+import { bearerSecurity, openApiRefs } from '../shared/openapi.js';
 
 interface LoanBody {
   amount: number;

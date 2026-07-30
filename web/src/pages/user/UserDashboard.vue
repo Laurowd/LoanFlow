@@ -26,11 +26,16 @@ const firstName = computed(() => auth.user?.name?.trim().split(/\s+/)[0] ?? 'cli
 
 async function loadNextInstallment() {
   const results = await Promise.allSettled(approvedLoans.value.map((loan) => getLoan(loan.id)))
-  const installments = results.flatMap((result) => result.status === 'fulfilled' ? result.value.installments : [])
+  const installments = results.flatMap((result) =>
+    result.status === 'fulfilled' ? result.value.installments : [],
+  )
 
-  nextInstallment.value = installments
-    .filter((installment) => ['pending', 'overdue'].includes(installment.status))
-    .sort((first, second) => new Date(first.due_date).getTime() - new Date(second.due_date).getTime())[0] ?? null
+  nextInstallment.value =
+    installments
+      .filter((installment) => ['pending', 'overdue'].includes(installment.status))
+      .sort(
+        (first, second) => new Date(first.due_date).getTime() - new Date(second.due_date).getTime(),
+      )[0] ?? null
 }
 
 async function loadDashboard() {
@@ -42,7 +47,8 @@ async function loadDashboard() {
     loans.value = await getMyLoans()
     await loadNextInstallment()
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível carregar o painel.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível carregar o painel.'
   } finally {
     loading.value = false
   }
@@ -81,7 +87,11 @@ onMounted(loadDashboard)
       <MetricCard
         label="Próxima parcela"
         :value="nextInstallment ? formatCurrency(nextInstallment.amount) : '—'"
-        :description="nextInstallment ? `Vencimento em ${formatDate(nextInstallment.due_date)}.` : 'Nenhuma parcela pendente no momento.'"
+        :description="
+          nextInstallment
+            ? `Vencimento em ${formatDate(nextInstallment.due_date)}.`
+            : 'Nenhuma parcela pendente no momento.'
+        "
         :icon="Clock3"
       />
     </div>
@@ -97,7 +107,12 @@ onMounted(loadDashboard)
       </RouterLink>
     </section>
 
-    <EmptyState v-if="error" title="Não foi possível carregar o painel" :description="error" tone="error">
+    <EmptyState
+      v-if="error"
+      title="Não foi possível carregar o painel"
+      :description="error"
+      tone="error"
+    >
       <button class="button button--quiet" type="button" @click="loadDashboard">
         <RefreshCw :size="16" aria-hidden="true" />
         Tentar novamente
@@ -112,7 +127,9 @@ onMounted(loadDashboard)
       title="Nenhuma solicitação ainda"
       description="Comece por uma simulação para conhecer as condições antes de solicitar."
     >
-      <RouterLink class="button button--primary" :to="{ name: 'loan-simulation' }">Fazer simulação</RouterLink>
+      <RouterLink class="button button--primary" :to="{ name: 'loan-simulation' }"
+        >Fazer simulação</RouterLink
+      >
     </EmptyState>
   </AppShell>
 </template>

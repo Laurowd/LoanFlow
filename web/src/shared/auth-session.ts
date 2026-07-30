@@ -31,10 +31,10 @@ export function readStoredSession<TUser>(): StoredSession<TUser> | null {
     const session: unknown = JSON.parse(rawSession)
 
     if (
-      !isRecord(session)
-      || typeof session.token !== 'string'
-      || session.token.length === 0
-      || !isRecord(session.user)
+      !isRecord(session) ||
+      typeof session.token !== 'string' ||
+      session.token.length === 0 ||
+      !isRecord(session.user)
     ) {
       window.localStorage.removeItem(authStorageKey)
       return null

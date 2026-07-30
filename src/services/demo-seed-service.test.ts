@@ -54,10 +54,19 @@ test('creates the demo client, admin and a compact useful portfolio dataset', as
   const seededUsers = [...memory.users.values()];
   assert.equal(seededUsers.find((user) => user.email === config.userEmail)?.role, 'user');
   assert.equal(seededUsers.find((user) => user.email === config.adminEmail)?.role, 'admin');
-  assert.equal(seededUsers.find((user) => user.email === config.userEmail)?.passwordHash, `bcrypt:${config.userPassword}`);
+  assert.equal(
+    seededUsers.find((user) => user.email === config.userEmail)?.passwordHash,
+    `bcrypt:${config.userPassword}`,
+  );
   assert.equal(memory.loans.size, 2);
-  assert.equal([...memory.loans.values()].some((loan) => loan.status === 'pending_review'), true);
-  assert.equal([...memory.loans.values()].some((loan) => loan.status === 'active'), true);
+  assert.equal(
+    [...memory.loans.values()].some((loan) => loan.status === 'pending_review'),
+    true,
+  );
+  assert.equal(
+    [...memory.loans.values()].some((loan) => loan.status === 'active'),
+    true,
+  );
   assert.equal(memory.installments.size, 6);
   assert.deepEqual(result, {
     user: { id: 'user-1', email: config.userEmail },
@@ -87,8 +96,14 @@ test('updates configurable demo e-mails without duplicating the stable accounts'
   await service.seed({ ...config, userEmail: 'novo-cliente@loanflow.demo' });
 
   assert.equal(memory.users.size, 2);
-  assert.equal([...memory.users.values()].some((user) => user.email === 'novo-cliente@loanflow.demo'), true);
-  assert.equal([...memory.users.values()].some((user) => user.email === config.userEmail), false);
+  assert.equal(
+    [...memory.users.values()].some((user) => user.email === 'novo-cliente@loanflow.demo'),
+    true,
+  );
+  assert.equal(
+    [...memory.users.values()].some((user) => user.email === config.userEmail),
+    false,
+  );
 });
 
 test('preserves interactions already made with demo loans and installments', async () => {

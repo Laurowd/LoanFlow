@@ -16,7 +16,9 @@ export async function authMiddleware(request: FastifyRequest, reply: FastifyRepl
   }
 
   if (!secret) {
-    return reply.status(500).send({ message: 'JWT secret not configured', code: 'JWT_SECRET_MISSING' });
+    return reply
+      .status(500)
+      .send({ message: 'JWT secret not configured', code: 'JWT_SECRET_MISSING' });
   }
 
   try {

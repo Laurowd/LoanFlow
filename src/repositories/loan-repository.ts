@@ -3,7 +3,8 @@ import { sql } from '../database/db.js';
 
 export type DatabaseClient = postgres.Sql | postgres.TransactionSql;
 
-export type LoanStatus = 'pending_review' | 'auto_approved' | 'approved' | 'rejected' | 'active' | 'paid';
+export type LoanStatus =
+  'pending_review' | 'auto_approved' | 'approved' | 'rejected' | 'active' | 'paid';
 
 export interface CreateLoanDTO {
   userId: string;

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-withDefaults(defineProps<{
-  size?: number
-}>(), {
-  size: 38,
-})
+withDefaults(
+  defineProps<{
+    size?: number
+  }>(),
+  {
+    size: 38,
+  },
+)
 </script>
 
 <template>

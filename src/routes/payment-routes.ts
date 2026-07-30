@@ -1,14 +1,8 @@
 ﻿import type { FastifyInstance } from 'fastify';
 import { PaymentController } from '../controllers/payment-controller.js';
 import { authMiddleware } from '../middlewares/auth-middleware.js';
-import {
-  createSchemaErrorFormatter,
-  uuidParamsSchema,
-} from '../shared/validation.js';
-import {
-  bearerSecurity,
-  openApiRefs,
-} from '../shared/openapi.js';
+import { createSchemaErrorFormatter, uuidParamsSchema } from '../shared/validation.js';
+import { bearerSecurity, openApiRefs } from '../shared/openapi.js';
 
 interface InstallmentParams {
   id: string;

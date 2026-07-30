@@ -30,11 +30,7 @@ export class AuthService {
       throw new AppError('JWT secret not configured', 500, 'JWT_SECRET_MISSING');
     }
 
-    const token = jwt.sign(
-      { userId: user.id, role: user.role },
-      secret,
-      { expiresIn: '7d' },
-    );
+    const token = jwt.sign({ userId: user.id, role: user.role }, secret, { expiresIn: '7d' });
 
     return {
       token,

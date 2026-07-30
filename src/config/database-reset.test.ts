@@ -24,10 +24,7 @@ test('allows the dedicated loanflow database on local hosts without an override'
 test('refuses a different local database unless the override is explicit', () => {
   assert.throws(
     () =>
-      assertDatabaseResetAllowed(
-        'postgresql://user:password@localhost:5433/postgres',
-        undefined,
-      ),
+      assertDatabaseResetAllowed('postgresql://user:password@localhost:5433/postgres', undefined),
     /Refusing to reset PostgreSQL database "postgres"/,
   );
 });
@@ -47,14 +44,8 @@ test('refuses a remote target by default and accepts only the exact true overrid
 });
 
 test('rejects missing, malformed, and non-PostgreSQL URLs', () => {
-  assert.throws(
-    () => assertDatabaseResetAllowed(undefined, undefined),
-    /DATABASE_URL is required/,
-  );
-  assert.throws(
-    () => assertDatabaseResetAllowed('not a url', undefined),
-    /valid PostgreSQL URL/,
-  );
+  assert.throws(() => assertDatabaseResetAllowed(undefined, undefined), /DATABASE_URL is required/);
+  assert.throws(() => assertDatabaseResetAllowed('not a url', undefined), /valid PostgreSQL URL/);
   assert.throws(
     () => assertDatabaseResetAllowed('https://localhost/loanflow', undefined),
     /postgres:\/\/ or postgresql:\/\//,

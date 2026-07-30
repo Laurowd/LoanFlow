@@ -1,6 +1,7 @@
 import { api } from './api'
 
-export type LoanStatus = 'pending_review' | 'auto_approved' | 'approved' | 'rejected' | 'active' | 'paid'
+export type LoanStatus =
+  'pending_review' | 'auto_approved' | 'approved' | 'rejected' | 'active' | 'paid'
 export type InstallmentStatus = 'pending' | 'paid' | 'overdue'
 
 export interface Loan {
@@ -66,10 +67,11 @@ export async function simulateLoan(payload: LoanPayload) {
 }
 
 export async function requestLoan(payload: LoanPayload) {
-  const { data } = await api.post<{ loan: Loan; installments: Installment[]; decision: ApprovalDecision }>(
-    '/loans',
-    payload,
-  )
+  const { data } = await api.post<{
+    loan: Loan
+    installments: Installment[]
+    decision: ApprovalDecision
+  }>('/loans', payload)
   return data
 }
 
@@ -91,7 +93,9 @@ export async function payInstallment(id: string) {
 }
 
 export async function getAdminLoans(status?: string) {
-  const { data } = await api.get<{ loans: Loan[] }>('/admin/loans', { params: status ? { status } : {} })
+  const { data } = await api.get<{ loans: Loan[] }>('/admin/loans', {
+    params: status ? { status } : {},
+  })
   return data.loans
 }
 

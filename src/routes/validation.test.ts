@@ -8,10 +8,7 @@ after(async () => {
   await app.close();
 });
 
-function assertApiError(
-  response: Awaited<ReturnType<typeof app.inject>>,
-  expectedCode: string,
-) {
+function assertApiError(response: Awaited<ReturnType<typeof app.inject>>, expectedCode: string) {
   assert.equal(response.statusCode, 400);
   const payload = response.json();
   assert.deepEqual(Object.keys(payload).sort(), ['code', 'message']);

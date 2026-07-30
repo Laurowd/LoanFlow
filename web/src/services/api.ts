@@ -1,9 +1,5 @@
 import axios, { AxiosError } from 'axios'
-import {
-  getStoredToken,
-  invalidateStoredSession,
-  isAuthFailureCode,
-} from '../shared/auth-session'
+import { getStoredToken, invalidateStoredSession, isAuthFailureCode } from '../shared/auth-session'
 
 interface ErrorPayload {
   message?: string
@@ -67,9 +63,10 @@ api.interceptors.response.use(
       invalidateStoredSession(code)
     }
 
-    const fallbackMessage = status && status >= 500
-      ? 'O serviço está indisponível no momento. Tente novamente.'
-      : 'Não foi possível concluir a operação.'
+    const fallbackMessage =
+      status && status >= 500
+        ? 'O serviço está indisponível no momento. Tente novamente.'
+        : 'Não foi possível concluir a operação.'
     const message = (code && errorMessages[code]) ?? fallbackMessage
     return Promise.reject(new Error(message))
   },

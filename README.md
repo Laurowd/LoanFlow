@@ -113,7 +113,7 @@ curl http://localhost:3333
 Resposta esperada:
 
 ```json
-{"status":"ok","name":"LoanFlow API"}
+{ "status": "ok", "name": "LoanFlow API" }
 ```
 
 ### 2. Frontend
@@ -207,18 +207,18 @@ Nunca habilite essa variável em produção. Para um sistema real, substitua o r
 
 ### Backend — `.env`
 
-| Variável | Obrigatória | Uso |
-| --- | --- | --- |
-| `DATABASE_URL` | sim | conexão PostgreSQL |
-| `DATABASE_SSL` | não | use `true` quando o provedor exigir SSL |
-| `JWT_SECRET` | sim | assinatura dos tokens; troque o valor de exemplo |
-| `PORT` | não | porta da API, padrão `3333` |
-| `ALLOW_DATABASE_RESET` | não | confirmação explícita para `db:reset` fora do banco local padrão |
-| `DEMO_MODE` | não | habilita o seed demonstrativo |
-| `DEMO_USER_EMAIL` | no demo | e-mail do cliente demo |
-| `DEMO_USER_PASSWORD` | no demo | senha do cliente demo |
-| `DEMO_ADMIN_EMAIL` | no demo | e-mail do administrador demo |
-| `DEMO_ADMIN_PASSWORD` | no demo | senha do administrador demo |
+| Variável               | Obrigatória | Uso                                                              |
+| ---------------------- | ----------- | ---------------------------------------------------------------- |
+| `DATABASE_URL`         | sim         | conexão PostgreSQL                                               |
+| `DATABASE_SSL`         | não         | use `true` quando o provedor exigir SSL                          |
+| `JWT_SECRET`           | sim         | assinatura dos tokens; troque o valor de exemplo                 |
+| `PORT`                 | não         | porta da API, padrão `3333`                                      |
+| `ALLOW_DATABASE_RESET` | não         | confirmação explícita para `db:reset` fora do banco local padrão |
+| `DEMO_MODE`            | não         | habilita o seed demonstrativo                                    |
+| `DEMO_USER_EMAIL`      | no demo     | e-mail do cliente demo                                           |
+| `DEMO_USER_PASSWORD`   | no demo     | senha do cliente demo                                            |
+| `DEMO_ADMIN_EMAIL`     | no demo     | e-mail do administrador demo                                     |
+| `DEMO_ADMIN_PASSWORD`  | no demo     | senha do administrador demo                                      |
 
 Para gerar um segredo JWT de desenvolvimento:
 
@@ -230,14 +230,14 @@ Copie o resultado para `JWT_SECRET`. Não reutilize o segredo de exemplo fora do
 
 ### Frontend — `web/.env`
 
-| Variável | Uso |
-| --- | --- |
-| `VITE_API_URL` | URL da API, padrão `http://localhost:3333` |
-| `VITE_DEMO_MODE` | exibe os atalhos de demonstração |
-| `VITE_DEMO_USER_EMAIL` | e-mail público preenchido pelo atalho |
-| `VITE_DEMO_USER_PASSWORD` | senha pública preenchida pelo atalho |
-| `VITE_DEMO_ADMIN_EMAIL` | e-mail público preenchido pelo atalho |
-| `VITE_DEMO_ADMIN_PASSWORD` | senha pública preenchida pelo atalho |
+| Variável                   | Uso                                        |
+| -------------------------- | ------------------------------------------ |
+| `VITE_API_URL`             | URL da API, padrão `http://localhost:3333` |
+| `VITE_DEMO_MODE`           | exibe os atalhos de demonstração           |
+| `VITE_DEMO_USER_EMAIL`     | e-mail público preenchido pelo atalho      |
+| `VITE_DEMO_USER_PASSWORD`  | senha pública preenchida pelo atalho       |
+| `VITE_DEMO_ADMIN_EMAIL`    | e-mail público preenchido pelo atalho      |
+| `VITE_DEMO_ADMIN_PASSWORD` | senha pública preenchida pelo atalho       |
 
 Variáveis `VITE_*` fazem parte do bundle do navegador e nunca devem conter segredos reais.
 
@@ -297,24 +297,24 @@ Não habilite o modo demo em ambientes com dados reais.
 
 ### Raiz
 
-| Comando | Descrição |
-| --- | --- |
-| `npm run dev` | inicia a API com reload |
-| `npm run build` | compila o backend |
-| `npm start` | executa o backend compilado |
-| `npm test` | executa os testes automatizados do backend |
-| `npm run db:up` | inicia o PostgreSQL local |
-| `npm run db:down` | encerra o Compose local |
-| `npm run db:migrate -- --name nome` | cria e aplica uma migration de desenvolvimento |
-| `npm run db:deploy` | aplica migrations pendentes sem apagar dados |
-| `npm run db:create` | alias compatível de `db:deploy` |
-| `npm run db:status` | mostra o estado das migrations |
-| `npm run db:validate` | valida o Prisma Schema |
-| `npm run db:reset` | reset destrutivo protegido, somente para desenvolvimento |
-| `npm run db:seed` | provisiona os dados demonstrativos |
-| `npm run test:integration` | testa o ciclo completo em um PostgreSQL descartável |
-| `npm run test:e2e` | executa o Cypress headless |
-| `npm run cy:open` | abre o Cypress interativo |
+| Comando                             | Descrição                                                |
+| ----------------------------------- | -------------------------------------------------------- |
+| `npm run dev`                       | inicia a API com reload                                  |
+| `npm run build`                     | compila o backend                                        |
+| `npm start`                         | executa o backend compilado                              |
+| `npm test`                          | executa os testes automatizados do backend               |
+| `npm run db:up`                     | inicia o PostgreSQL local                                |
+| `npm run db:down`                   | encerra o Compose local                                  |
+| `npm run db:migrate -- --name nome` | cria e aplica uma migration de desenvolvimento           |
+| `npm run db:deploy`                 | aplica migrations pendentes sem apagar dados             |
+| `npm run db:create`                 | alias compatível de `db:deploy`                          |
+| `npm run db:status`                 | mostra o estado das migrations                           |
+| `npm run db:validate`               | valida o Prisma Schema                                   |
+| `npm run db:reset`                  | reset destrutivo protegido, somente para desenvolvimento |
+| `npm run db:seed`                   | provisiona os dados demonstrativos                       |
+| `npm run test:integration`          | testa o ciclo completo em um PostgreSQL descartável      |
+| `npm run test:e2e`                  | executa o Cypress headless                               |
+| `npm run cy:open`                   | abre o Cypress interativo                                |
 
 ### Frontend
 
@@ -372,12 +372,12 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) é executado e
 
 Os jobs são independentes e executam em paralelo:
 
-| Job | Verificações |
-| --- | --- |
-| `Backend` | instalação limpa, Prisma Schema, TypeScript, 44 testes e auditoria |
-| `Frontend` | instalação limpa, build Vue e auditoria |
-| `PostgreSQL integration` | PostgreSQL 16, migrations, status e ciclo real da API |
-| `Cypress E2E` | aplicação Vite em porta estrita e 24 cenários de interface |
+| Job                      | Verificações                                                       |
+| ------------------------ | ------------------------------------------------------------------ |
+| `Backend`                | instalação limpa, Prisma Schema, TypeScript, 44 testes e auditoria |
+| `Frontend`               | instalação limpa, build Vue e auditoria                            |
+| `PostgreSQL integration` | PostgreSQL 16, migrations, status e ciclo real da API              |
+| `Cypress E2E`            | aplicação Vite em porta estrita e 24 cenários de interface         |
 
 O workflow usa Node.js 24, permissões somente de leitura, actions fixadas por commit SHA e cancelamento automático de execuções antigas da mesma branch ou pull request.
 
@@ -398,35 +398,35 @@ O workflow usa Node.js 24, permissões somente de leitura, actions fixadas por c
 
 ## Rotas da API
 
-| Método | Rota | Descrição |
-| --- | --- | --- |
-| `GET` | `/` | saúde da API |
-| `POST` | `/users` | cadastro de cliente |
-| `POST` | `/auth/login` | autenticação |
-| `GET` | `/me` | perfil autenticado |
-| `POST` | `/loans/simulate` | simulação e decisão |
-| `POST` | `/loans` | solicitação de empréstimo |
-| `GET` | `/loans/my` | empréstimos do cliente |
-| `GET` | `/loans/:id` | detalhe e parcelas |
-| `POST` | `/installments/:id/pay` | pagamento demonstrativo |
-| `GET` | `/admin/loans` | fila administrativa |
-| `GET` | `/admin/loans/:id` | detalhe administrativo |
-| `PATCH` | `/admin/loans/:id/approve` | aprovação manual |
-| `PATCH` | `/admin/loans/:id/reject` | rejeição manual |
+| Método  | Rota                       | Descrição                 |
+| ------- | -------------------------- | ------------------------- |
+| `GET`   | `/`                        | saúde da API              |
+| `POST`  | `/users`                   | cadastro de cliente       |
+| `POST`  | `/auth/login`              | autenticação              |
+| `GET`   | `/me`                      | perfil autenticado        |
+| `POST`  | `/loans/simulate`          | simulação e decisão       |
+| `POST`  | `/loans`                   | solicitação de empréstimo |
+| `GET`   | `/loans/my`                | empréstimos do cliente    |
+| `GET`   | `/loans/:id`               | detalhe e parcelas        |
+| `POST`  | `/installments/:id/pay`    | pagamento demonstrativo   |
+| `GET`   | `/admin/loans`             | fila administrativa       |
+| `GET`   | `/admin/loans/:id`         | detalhe administrativo    |
+| `PATCH` | `/admin/loans/:id/approve` | aprovação manual          |
+| `PATCH` | `/admin/loans/:id/reject`  | rejeição manual           |
 
 ## Rotas do frontend
 
-| Rota | Acesso |
-| --- | --- |
-| `/login` | público |
-| `/register` | público |
-| `/app` | cliente autenticado |
-| `/app/simulate` | cliente autenticado |
-| `/app/loans` | cliente autenticado |
-| `/app/loans/:id` | cliente autenticado |
-| `/admin` | administrador |
-| `/admin/loans` | administrador |
-| `/admin/loans/:id` | administrador |
+| Rota               | Acesso              |
+| ------------------ | ------------------- |
+| `/login`           | público             |
+| `/register`        | público             |
+| `/app`             | cliente autenticado |
+| `/app/simulate`    | cliente autenticado |
+| `/app/loans`       | cliente autenticado |
+| `/app/loans/:id`   | cliente autenticado |
+| `/admin`           | administrador       |
+| `/admin/loans`     | administrador       |
+| `/admin/loans/:id` | administrador       |
 
 ## Limites do projeto
 

@@ -11,7 +11,11 @@ export class PaymentService {
   async payInstallment(installmentId: string, userId: string) {
     return await this.paymentRepository.withTransaction(async (paymentRepository, database) => {
       const loanRepository = this.loanRepository.withDatabase(database);
-      const installment = await paymentRepository.findInstallmentForUser(installmentId, userId, true);
+      const installment = await paymentRepository.findInstallmentForUser(
+        installmentId,
+        userId,
+        true,
+      );
 
       if (!installment) {
         throw new AppError('Installment not found', 404, 'INSTALLMENT_NOT_FOUND');
@@ -20,15 +24,10 @@ export class PaymentService {
       const isPayableLoan = ['approved', 'auto_approved', 'active'].includes(
         String(installment.loan_status),
       );
-      const isPaidLoanRetry =
-        installment.loan_status === 'paid' && installment.status === 'paid';
+      const isPaidLoanRetry = installment.loan_status === 'paid' && installment.status === 'paid';
 
       if (!isPayableLoan && !isPaidLoanRetry) {
-        throw new AppError(
-          'Installments from this loan cannot be paid',
-          409,
-          'LOAN_NOT_PAYABLE',
-        );
+        throw new AppError('Installments from this loan cannot be paid', 409, 'LOAN_NOT_PAYABLE');
       }
 
       const paidInstallment =
@@ -37,11 +36,7 @@ export class PaymentService {
           : await paymentRepository.markInstallmentPaidIfUnpaid(installmentId);
 
       if (!paidInstallment) {
-        throw new AppError(
-          'Installment is not in a payable state',
-          409,
-          'INSTALLMENT_NOT_PAYABLE',
-        );
+        throw new AppError('Installment is not in a payable state', 409, 'INSTALLMENT_NOT_PAYABLE');
       }
 
       const createdPayment = await paymentRepository.createPayment(

@@ -24,7 +24,9 @@ const filters: Array<{ label: string; value: string; statuses?: Loan['status'][]
   { label: 'Quitados', value: 'paid', statuses: ['paid'] },
 ]
 
-const activeFilter = computed(() => filters.find((filter) => filter.value === statusFilter.value) ?? filters[0])
+const activeFilter = computed(
+  () => filters.find((filter) => filter.value === statusFilter.value) ?? filters[0],
+)
 
 function isPriority(loan: Loan) {
   const score = Number(loan.user_credit_score ?? 0)
@@ -37,10 +39,14 @@ const filteredLoans = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase('pt-BR')
 
   return loans.value.filter((loan) => {
-    const matchesStatus = !activeFilter.value.statuses || activeFilter.value.statuses.includes(loan.status)
+    const matchesStatus =
+      !activeFilter.value.statuses || activeFilter.value.statuses.includes(loan.status)
     const matchesPriority = !priorityOnly.value || isPriority(loan)
-    const matchesSearch = !query || [loan.user_name, loan.user_email, loan.user_cpf, loan.id]
-      .some((value) => value?.toLocaleLowerCase('pt-BR').includes(query))
+    const matchesSearch =
+      !query ||
+      [loan.user_name, loan.user_email, loan.user_cpf, loan.id].some((value) =>
+        value?.toLocaleLowerCase('pt-BR').includes(query),
+      )
 
     return matchesStatus && matchesPriority && matchesSearch
   })
@@ -58,7 +64,8 @@ async function loadLoans() {
   try {
     loans.value = await getAdminLoans()
   } catch (requestError) {
-    error.value = requestError instanceof Error ? requestError.message : 'Não foi possível carregar a fila.'
+    error.value =
+      requestError instanceof Error ? requestError.message : 'Não foi possível carregar a fila.'
   } finally {
     loading.value = false
   }
@@ -110,10 +117,17 @@ onMounted(loadLoans)
           {{ filter.label }}
         </button>
       </div>
-      <span v-if="!loading && !error" class="result-count">{{ filteredLoans.length }} propostas</span>
+      <span v-if="!loading && !error" class="result-count"
+        >{{ filteredLoans.length }} propostas</span
+      >
     </div>
 
-    <EmptyState v-if="error" title="Não foi possível carregar a fila" :description="error" tone="error">
+    <EmptyState
+      v-if="error"
+      title="Não foi possível carregar a fila"
+      :description="error"
+      tone="error"
+    >
       <button class="button button--quiet" type="button" @click="loadLoans">
         <RefreshCw :size="16" aria-hidden="true" />
         Tentar novamente
@@ -136,21 +150,38 @@ onMounted(loadLoans)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="loan in filteredLoans" :key="loan.id" :class="{ 'proposal-row--priority': isPriority(loan) }">
+          <tr
+            v-for="loan in filteredLoans"
+            :key="loan.id"
+            :class="{ 'proposal-row--priority': isPriority(loan) }"
+          >
             <td data-label="Cliente">
               <strong>{{ loan.user_name ?? 'Cliente' }}</strong>
               <small>{{ loan.user_email }}</small>
             </td>
-            <td data-label="Solicitado"><strong class="figure">{{ formatCurrency(loan.amount) }}</strong></td>
-            <td data-label="Score"><span class="figure">{{ loan.user_credit_score ?? '—' }}</span></td>
-            <td data-label="Renda"><span class="figure">{{ loan.user_monthly_income ? formatCurrency(loan.user_monthly_income) : '—' }}</span></td>
+            <td data-label="Solicitado">
+              <strong class="figure">{{ formatCurrency(loan.amount) }}</strong>
+            </td>
+            <td data-label="Score">
+              <span class="figure">{{ loan.user_credit_score ?? '—' }}</span>
+            </td>
+            <td data-label="Renda">
+              <span class="figure">{{
+                loan.user_monthly_income ? formatCurrency(loan.user_monthly_income) : '—'
+              }}</span>
+            </td>
             <td data-label="Comprometimento">
-              <span class="figure" :class="{ 'risk-value': isPriority(loan) }">{{ commitmentLabel(loan) }}</span>
+              <span class="figure" :class="{ 'risk-value': isPriority(loan) }">{{
+                commitmentLabel(loan)
+              }}</span>
             </td>
             <td data-label="Status"><StatusBadge :status="loan.status" /></td>
             <td data-label="Criado em">{{ formatDate(loan.created_at) }}</td>
             <td class="table-action" data-label="Ação">
-              <RouterLink class="review-link" :to="{ name: 'admin-loan-review', params: { id: loan.id } }">
+              <RouterLink
+                class="review-link"
+                :to="{ name: 'admin-loan-review', params: { id: loan.id } }"
+              >
                 {{ loan.status === 'pending_review' ? 'Revisar' : 'Ver análise' }}
                 <ArrowRight :size="15" aria-hidden="true" />
               </RouterLink>
