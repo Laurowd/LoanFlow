@@ -1,6 +1,8 @@
 export interface DatabaseResetTarget {
   hostname: string;
+  port: string;
   databaseName: string;
+  isDefaultLocalTarget: boolean;
   usesExplicitOverride: boolean;
 }
 
@@ -26,22 +28,39 @@ export function assertDatabaseResetAllowed(
     throw new Error('DATABASE_URL must use the postgres:// or postgresql:// protocol.');
   }
 
-  const databaseName = decodeURIComponent(target.pathname.replace(/^\/+/, ''));
-  const isSafeLocalTarget =
-    LOCAL_DATABASE_HOSTS.has(target.hostname) && databaseName === 'loanflow';
-  const usesExplicitOverride = allowDatabaseReset === 'true';
+  let databaseName: string;
 
-  if (!isSafeLocalTarget && !usesExplicitOverride) {
+  try {
+    databaseName = decodeURIComponent(target.pathname.replace(/^\/+/, ''));
+  } catch {
+    throw new Error('DATABASE_URL contains an invalid encoded database name.');
+  }
+
+  if (!databaseName || databaseName.includes('/')) {
+    throw new Error('DATABASE_URL must identify exactly one database.');
+  }
+
+  const port = target.port || '5432';
+  const isDefaultLocalTarget =
+    LOCAL_DATABASE_HOSTS.has(target.hostname) &&
+    port === '5433' &&
+    target.username === 'loanflow_user' &&
+    databaseName === 'loanflow';
+  const isExplicitlyConfirmed = allowDatabaseReset === 'true';
+
+  if (!isExplicitlyConfirmed) {
     throw new Error(
-      `Refusing to reset PostgreSQL database "${databaseName || '(missing)'}" on host ` +
-        `"${target.hostname || '(missing)'}". Automatic reset is allowed only for the local ` +
-        `"loanflow" database. Set ALLOW_DATABASE_RESET=true only after confirming the target.`,
+      `Refusing to reset PostgreSQL database "${databaseName || '(missing)'}" as user ` +
+        `"${target.username || '(missing)'}" on "${target.hostname || '(missing)'}:${port}". ` +
+        'Set ALLOW_DATABASE_RESET=true only for the command after confirming the exact target.',
     );
   }
 
   return {
     hostname: target.hostname,
+    port,
     databaseName,
-    usesExplicitOverride: !isSafeLocalTarget && usesExplicitOverride,
+    isDefaultLocalTarget,
+    usesExplicitOverride: !isDefaultLocalTarget,
   };
 }

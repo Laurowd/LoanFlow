@@ -2,34 +2,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assertDatabaseResetAllowed } from './database-reset.js';
 
-test('allows the dedicated loanflow database on local hosts without an override', () => {
+test('allows the exact Compose target only with explicit confirmation', () => {
   const localhost = assertDatabaseResetAllowed(
-    'postgresql://user:password@localhost:5433/loanflow',
-    undefined,
-  );
-  const ipv4 = assertDatabaseResetAllowed(
-    'postgres://user:password@127.0.0.1:5433/loanflow',
-    'false',
-  );
-  const ipv6 = assertDatabaseResetAllowed(
-    'postgresql://user:password@[::1]:5433/loanflow',
-    undefined,
+    'postgresql://loanflow_user:password@localhost:5433/loanflow',
+    'true',
   );
 
+  assert.equal(localhost.isDefaultLocalTarget, true);
   assert.equal(localhost.usesExplicitOverride, false);
-  assert.equal(ipv4.usesExplicitOverride, false);
-  assert.equal(ipv6.usesExplicitOverride, false);
 });
 
-test('refuses a different local database unless the override is explicit', () => {
+test('requires explicit confirmation even for the exact Compose target', () => {
   assert.throws(
     () =>
-      assertDatabaseResetAllowed('postgresql://user:password@localhost:5433/postgres', undefined),
-    /Refusing to reset PostgreSQL database "postgres"/,
+      assertDatabaseResetAllowed(
+        'postgresql://loanflow_user:password@localhost:5433/loanflow',
+        undefined,
+      ),
+    /ALLOW_DATABASE_RESET=true/,
   );
 });
 
-test('refuses a remote target by default and accepts only the exact true override', () => {
+test('treats a different port, user, database, or remote host as an override target', () => {
+  const localVariants = [
+    'postgresql://loanflow_user:password@localhost:5432/loanflow',
+    'postgresql://another_user:password@localhost:5433/loanflow',
+    'postgresql://loanflow_user:password@localhost:5433/postgres',
+  ];
+
+  for (const url of localVariants) {
+    const target = assertDatabaseResetAllowed(url, 'true');
+    assert.equal(target.isDefaultLocalTarget, false);
+    assert.equal(target.usesExplicitOverride, true);
+  }
+
   const remoteUrl = 'postgresql://user:password@db.example.com:5432/loanflow';
 
   assert.throws(
@@ -40,6 +46,7 @@ test('refuses a remote target by default and accepts only the exact true overrid
   const target = assertDatabaseResetAllowed(remoteUrl, 'true');
   assert.equal(target.hostname, 'db.example.com');
   assert.equal(target.databaseName, 'loanflow');
+  assert.equal(target.port, '5432');
   assert.equal(target.usesExplicitOverride, true);
 });
 
@@ -49,5 +56,9 @@ test('rejects missing, malformed, and non-PostgreSQL URLs', () => {
   assert.throws(
     () => assertDatabaseResetAllowed('https://localhost/loanflow', undefined),
     /postgres:\/\/ or postgresql:\/\//,
+  );
+  assert.throws(
+    () => assertDatabaseResetAllowed('postgresql://loanflow_user@localhost:5433/', 'true'),
+    /exactly one database/,
   );
 });
