@@ -237,7 +237,7 @@ onMounted(loadDetails)
         <div class="risk-summary" :class="`risk-summary--${riskTone}`">
           <span class="eyebrow">Risco estimado</span>
           <strong>{{ riskLevel }}</strong>
-          <small class="figure">{{
+          <small :class="{ figure: incomeCommitment !== null }">{{
             incomeCommitment === null
               ? 'Dados insuficientes'
               : `${formatPercent(incomeCommitment, true)} da renda`

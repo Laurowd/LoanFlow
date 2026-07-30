@@ -166,7 +166,7 @@ onMounted(loadDetails)
           <strong class="figure">{{
             nextPendingInstallment ? formatDate(nextPendingInstallment.due_date) : '—'
           }}</strong>
-          <small class="figure">{{
+          <small :class="{ figure: nextPendingInstallment }">{{
             nextPendingInstallment
               ? formatCurrency(nextPendingInstallment.amount)
               : 'Sem parcelas pendentes'
