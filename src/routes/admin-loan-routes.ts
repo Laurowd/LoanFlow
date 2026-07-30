@@ -9,6 +9,7 @@ import {
   uuidParamsSchema,
 } from '../shared/validation.js';
 import { bearerSecurity, openApiRefs } from '../shared/openapi.js';
+import { AppError } from '../shared/errors.js';
 
 interface LoanParams {
   id: string;
@@ -16,6 +17,8 @@ interface LoanParams {
 
 interface ListQuery {
   status?: string;
+  cursor?: string;
+  limit?: string;
 }
 
 interface RejectBody {
@@ -51,10 +54,19 @@ export async function adminLoanRoutes(app: FastifyInstance) {
           500: openApiRefs.apiError,
         },
       },
-      schemaErrorFormatter: createSchemaErrorFormatter({
-        message: 'Invalid loan status filter',
-        code: 'INVALID_LOAN_STATUS',
-      }),
+      schemaErrorFormatter: (errors) => {
+        const invalidPagination = errors.some((error) => {
+          const property = String(
+            error.instancePath ||
+              (error.params as { additionalProperty?: string }).additionalProperty,
+          );
+          return property.includes('cursor') || property.includes('limit');
+        });
+
+        return invalidPagination
+          ? new AppError('Invalid pagination parameters', 400, 'INVALID_PAGINATION')
+          : new AppError('Invalid loan status filter', 400, 'INVALID_LOAN_STATUS');
+      },
     },
     async (request, reply) => {
       return await adminLoanController.list(request, reply);

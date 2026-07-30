@@ -8,6 +8,8 @@ interface LoanParams {
 
 interface ListQuery {
   status?: string;
+  cursor?: string;
+  limit?: string;
 }
 
 interface RejectBody {
@@ -18,8 +20,12 @@ export class AdminLoanController {
   private readonly loanService = LoanService.make();
 
   async list(request: FastifyRequest<{ Querystring: ListQuery }>, reply: FastifyReply) {
-    const loans = await this.loanService.listLoansForAdmin(request.query.status);
-    return reply.status(200).send({ loans });
+    const result = await this.loanService.listLoansForAdmin({
+      ...(request.query.status ? { status: request.query.status } : {}),
+      ...(request.query.cursor ? { cursor: request.query.cursor } : {}),
+      ...(request.query.limit ? { limit: Number(request.query.limit) } : {}),
+    });
+    return reply.status(200).send(result);
   }
 
   async details(request: FastifyRequest<{ Params: LoanParams }>, reply: FastifyReply) {
@@ -52,7 +58,7 @@ export class AdminLoanController {
       const loan = await this.loanService.rejectLoan(
         request.params.id,
         request.user.userId,
-        reason.trim(),
+        reason,
       );
       return reply.status(200).send({ loan });
     } catch (error) {
