@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CircleAlert, ShieldCheck, X } from '@lucide/vue'
-import { nextTick, ref, useId, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 const props = withDefaults(
   defineProps<{
@@ -27,6 +27,37 @@ const descriptionId = useId()
 const confirmButton = ref<HTMLButtonElement | null>(null)
 const dialog = ref<HTMLElement | null>(null)
 let previouslyFocused: HTMLElement | null = null
+let appWasInert = false
+let bodyOverflow = ''
+
+function setModalEnvironment(active: boolean) {
+  const appRoot = document.querySelector<HTMLElement>('#app')
+
+  if (active) {
+    appWasInert = appRoot?.inert ?? false
+    bodyOverflow = document.body.style.overflow
+
+    if (appRoot) {
+      appRoot.inert = true
+    }
+
+    document.body.style.overflow = 'hidden'
+    return
+  }
+
+  if (appRoot) {
+    appRoot.inert = appWasInert
+  }
+
+  document.body.style.overflow = bodyOverflow
+}
+
+function canRestoreFocus(element: HTMLElement | null) {
+  return (
+    Boolean(element?.isConnected) &&
+    !element?.matches(':disabled, [aria-disabled="true"], [inert] *')
+  )
+}
 
 watch(
   () => props.open,
@@ -34,10 +65,19 @@ watch(
     if (open) {
       previouslyFocused =
         document.activeElement instanceof HTMLElement ? document.activeElement : null
+      setModalEnvironment(true)
       await nextTick()
       confirmButton.value?.focus()
     } else {
-      previouslyFocused?.focus()
+      setModalEnvironment(false)
+      await nextTick()
+
+      if (canRestoreFocus(previouslyFocused)) {
+        previouslyFocused?.focus()
+      } else {
+        document.querySelector<HTMLElement>('#main-content')?.focus()
+      }
+
       previouslyFocused = null
     }
   },
@@ -48,6 +88,12 @@ function cancel() {
     emit('cancel')
   }
 }
+
+onBeforeUnmount(() => {
+  if (props.open) {
+    setModalEnvironment(false)
+  }
+})
 
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') {
@@ -88,6 +134,7 @@ function handleKeydown(event: KeyboardEvent) {
         class="confirm-dialog"
         role="alertdialog"
         aria-modal="true"
+        :aria-busy="loading"
         :aria-labelledby="titleId"
         :aria-describedby="descriptionId"
         @keydown="handleKeydown"

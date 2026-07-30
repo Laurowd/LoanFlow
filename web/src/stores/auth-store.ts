@@ -5,7 +5,13 @@ import {
   type AuthUser,
   type LoginPayload,
 } from '../services/auth-service'
-import { clearStoredSession, readStoredSession, writeStoredSession } from '../shared/auth-session'
+import {
+  activateStoredSession,
+  clearStoredSession,
+  readStoredSession,
+  type StoredSession,
+  writeStoredSession,
+} from '../shared/auth-session'
 
 interface AuthState {
   token: string | null
@@ -15,6 +21,15 @@ interface AuthState {
 }
 
 let profileRequest: { token: string; promise: Promise<AuthUser | null> } | null = null
+
+function toStoredUser(user: AuthUser): AuthUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  }
+}
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
@@ -33,10 +48,21 @@ export const useAuthStore = defineStore('auth', {
       }
 
       const session = readStoredSession<AuthUser>()
+      activateStoredSession(session)
       this.token = session?.token ?? null
       this.user = session?.user ?? null
       this.restored = true
       this.profileValidated = false
+      this.persistSession()
+    },
+    syncStoredSession(session: StoredSession<AuthUser> | null) {
+      activateStoredSession(session)
+      this.token = session?.token ?? null
+      this.user = session?.user ?? null
+      this.restored = true
+      this.profileValidated = false
+      profileRequest = null
+      this.persistSession()
     },
     persistSession() {
       if (!this.token || !this.user) {
@@ -44,7 +70,7 @@ export const useAuthStore = defineStore('auth', {
         return
       }
 
-      writeStoredSession({ token: this.token, user: this.user })
+      writeStoredSession({ token: this.token, user: toStoredUser(this.user) })
     },
     async login(payload: LoginPayload) {
       const session = await loginRequest(payload)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Plus, RefreshCw } from '@lucide/vue'
+import { ChevronDown, Plus, RefreshCw } from '@lucide/vue'
 import { RouterLink } from 'vue-router'
 import AppShell from '../../components/AppShell.vue'
 import EmptyState from '../../components/EmptyState.vue'
@@ -9,9 +9,15 @@ import LoanCard from '../../components/LoanCard.vue'
 import { getMyLoans, type Loan } from '../../services/loan-service'
 
 const loans = ref<Loan[]>([])
+const nextCursor = ref<string | null>(null)
 const loading = ref(true)
+const loadingMore = ref(false)
 const error = ref('')
+const pageError = ref('')
 const statusFilter = ref('all')
+const pageSize = 25
+const seenCursors = new Set<string>()
+let requestGeneration = 0
 
 const filters: Array<{ label: string; value: string; statuses?: Loan['status'][] }> = [
   { label: 'Todos', value: 'all' },
@@ -30,19 +36,92 @@ const filteredLoans = computed(() =>
     : loans.value,
 )
 
+function uniqueLoans(loanList: Loan[], knownIds = new Set<string>()) {
+  return loanList.filter((loan) => {
+    if (knownIds.has(loan.id)) {
+      return false
+    }
+
+    knownIds.add(loan.id)
+    return true
+  })
+}
+
+function assertUnseenCursor(currentCursor: string, candidateCursor: string | null) {
+  if (candidateCursor && (candidateCursor === currentCursor || seenCursors.has(candidateCursor))) {
+    throw new Error('A paginação de empréstimos retornou um cursor já utilizado.')
+  }
+}
+
 async function loadLoans() {
+  const generation = ++requestGeneration
   loading.value = true
+  loadingMore.value = false
   error.value = ''
+  pageError.value = ''
+  nextCursor.value = null
+  seenCursors.clear()
 
   try {
-    loans.value = await getMyLoans()
+    const page = await getMyLoans({ limit: pageSize })
+
+    if (generation !== requestGeneration) {
+      return
+    }
+
+    loans.value = uniqueLoans(page.loans)
+    nextCursor.value = page.nextCursor
   } catch (requestError) {
+    if (generation !== requestGeneration) {
+      return
+    }
+
     error.value =
       requestError instanceof Error
         ? requestError.message
         : 'Não foi possível carregar empréstimos.'
   } finally {
-    loading.value = false
+    if (generation === requestGeneration) {
+      loading.value = false
+    }
+  }
+}
+
+async function loadMore() {
+  if (!nextCursor.value || loading.value || loadingMore.value) {
+    return
+  }
+
+  const generation = requestGeneration
+  const currentCursor = nextCursor.value
+  loadingMore.value = true
+  pageError.value = ''
+
+  try {
+    const page = await getMyLoans({ cursor: currentCursor, limit: pageSize })
+
+    if (generation !== requestGeneration) {
+      return
+    }
+
+    assertUnseenCursor(currentCursor, page.nextCursor)
+    seenCursors.add(currentCursor)
+    const knownIds = new Set(loans.value.map((loan) => loan.id))
+    loans.value.push(...uniqueLoans(page.loans, knownIds))
+    nextCursor.value = page.nextCursor
+  } catch (requestError) {
+    if (generation !== requestGeneration) {
+      return
+    }
+
+    pageError.value =
+      requestError instanceof Error
+        ? requestError.message
+        : 'Não foi possível carregar mais empréstimos.'
+  } finally {
+    if (generation === requestGeneration) {
+      loadingMore.value = false
+    }
   }
 }
 
@@ -90,14 +169,33 @@ onMounted(loadLoans)
       </button>
     </EmptyState>
     <LoadingSkeleton v-else-if="loading" label="Carregando empréstimos" :cards="4" />
-    <div v-else-if="filteredLoans.length" class="loan-grid">
-      <LoanCard v-for="loan in filteredLoans" :key="loan.id" :loan="loan" />
-    </div>
-    <EmptyState
-      v-else
-      title="Nenhum empréstimo neste filtro"
-      description="Escolha outro status ou faça uma nova simulação para iniciar uma solicitação."
-    />
+    <template v-else>
+      <div v-if="filteredLoans.length" class="loan-grid">
+        <LoanCard v-for="loan in filteredLoans" :key="loan.id" :loan="loan" />
+      </div>
+      <EmptyState
+        v-else
+        title="Nenhum empréstimo neste filtro"
+        description="Escolha outro status, carregue mais resultados ou faça uma nova simulação."
+      />
+
+      <p v-if="pageError" class="form-error pagination-feedback" role="alert">
+        {{ pageError }}
+      </p>
+      <div v-if="nextCursor" class="pagination-actions">
+        <button
+          class="button button--quiet"
+          type="button"
+          :disabled="loadingMore"
+          @click="loadMore"
+        >
+          <RefreshCw v-if="loadingMore" class="spin" :size="16" aria-hidden="true" />
+          <ChevronDown v-else :size="16" aria-hidden="true" />
+          {{ loadingMore ? 'Carregando…' : 'Carregar mais empréstimos' }}
+        </button>
+        <small>{{ loans.length }} empréstimos carregados</small>
+      </div>
+    </template>
   </AppShell>
 </template>
 
@@ -121,5 +219,30 @@ onMounted(loadLoans)
 
 .segmented-control button.active span {
   background: rgba(6, 24, 16, 0.13);
+}
+
+.pagination-actions {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.pagination-actions small {
+  color: var(--color-text-muted);
+}
+
+.pagination-feedback {
+  margin-top: var(--space-4);
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

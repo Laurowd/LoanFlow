@@ -1,21 +1,37 @@
 <script setup lang="ts">
 import { ArrowRight, Calculator, Check, Info, ShieldCheck } from '@lucide/vue'
-import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { isNavigationFailure, useRouter } from 'vue-router'
 import AppShell from '../../components/AppShell.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
+import { ApiClientError } from '../../services/api'
 import { requestLoan, simulateLoan, type LoanSimulation } from '../../services/loan-service'
 import { formatCurrency, formatPercent } from '../../shared/formatters'
+import { createIdempotencyKey } from '../../shared/idempotency'
+import {
+  clearLoanRequestAttempt,
+  readLoanRequestAttempt,
+  type StoredLoanRequestAttempt,
+  writeLoanRequestAttempt,
+} from '../../shared/loan-request-attempt'
 import { formatDecisionReason } from '../../shared/loan-copy'
+import { useAuthStore } from '../../stores/auth-store'
 
 const router = useRouter()
-const amount = ref(3500)
-const installments = ref(8)
+const auth = useAuthStore()
+const currentUserId = auth.user?.id ?? ''
+const restoredAttempt = readLoanRequestAttempt(currentUserId)
+const amount = ref(restoredAttempt?.amount ?? 3500)
+const installments = ref(restoredAttempt?.installments ?? 8)
 const simulation = ref<LoanSimulation | null>(null)
 const loading = ref(false)
 const requesting = ref(false)
 const error = ref('')
+const pendingAttempt = ref<StoredLoanRequestAttempt | null>(restoredAttempt)
+const idempotencyKey = ref<string | null>(restoredAttempt?.idempotencyKey ?? null)
+const createdLoanId = ref<string | null>(restoredAttempt?.createdLoanId ?? null)
 const installmentPresets = [6, 8, 12, 18, 24]
+const resumingAttempt = computed(() => Boolean(pendingAttempt.value))
 
 const canSimulate = computed(
   () =>
@@ -30,7 +46,13 @@ const canSimulate = computed(
 )
 
 watch([amount, installments], () => {
+  if (pendingAttempt.value) {
+    return
+  }
+
   simulation.value = null
+  idempotencyKey.value = null
+  createdLoanId.value = null
   error.value = ''
 })
 
@@ -43,8 +65,8 @@ async function simulate() {
   error.value = ''
 
   try {
-    const requestedAmount = amount.value
-    const requestedInstallments = installments.value
+    const requestedAmount = pendingAttempt.value?.amount ?? amount.value
+    const requestedInstallments = pendingAttempt.value?.installments ?? installments.value
     const result = await simulateLoan({
       amount: requestedAmount,
       installments: requestedInstallments,
@@ -52,6 +74,14 @@ async function simulate() {
 
     if (amount.value === requestedAmount && installments.value === requestedInstallments) {
       simulation.value = result
+
+      if (pendingAttempt.value) {
+        idempotencyKey.value = pendingAttempt.value.idempotencyKey
+        createdLoanId.value = pendingAttempt.value.createdLoanId ?? null
+      } else {
+        idempotencyKey.value = createIdempotencyKey()
+        createdLoanId.value = null
+      }
     }
   } catch (requestError) {
     error.value = requestError instanceof Error ? requestError.message : 'Não foi possível simular.'
@@ -69,18 +99,82 @@ async function createLoan() {
   error.value = ''
 
   try {
-    const result = await requestLoan({
-      amount: simulation.value.amount,
-      installments: simulation.value.installments,
+    if (!currentUserId) {
+      throw new Error('Não foi possível identificar a conta desta solicitação.')
+    }
+
+    let attempt = pendingAttempt.value
+
+    if (!attempt) {
+      idempotencyKey.value ??= createIdempotencyKey()
+      attempt = {
+        userId: currentUserId,
+        amount: simulation.value.amount,
+        installments: simulation.value.installments,
+        idempotencyKey: idempotencyKey.value,
+      }
+
+      if (!writeLoanRequestAttempt(attempt)) {
+        throw new Error(
+          'Não foi possível proteger esta tentativa contra reenvios. Verifique o armazenamento do navegador e tente novamente.',
+        )
+      }
+
+      pendingAttempt.value = attempt
+    }
+
+    if (!createdLoanId.value) {
+      const result = await requestLoan(
+        {
+          amount: attempt.amount,
+          installments: attempt.installments,
+        },
+        attempt.idempotencyKey,
+      )
+      createdLoanId.value = result.loan.id
+      attempt = { ...attempt, createdLoanId: result.loan.id }
+      pendingAttempt.value = attempt
+      writeLoanRequestAttempt(attempt)
+    }
+
+    const navigationFailure = await router.push({
+      name: 'loan-details',
+      params: { id: createdLoanId.value },
     })
-    await router.push({ name: 'loan-details', params: { id: result.loan.id } })
+
+    if (isNavigationFailure(navigationFailure)) {
+      throw new Error('Não foi possível abrir os detalhes da solicitação.')
+    }
+
+    clearLoanRequestAttempt(currentUserId)
+    pendingAttempt.value = null
   } catch (requestError) {
-    error.value =
-      requestError instanceof Error ? requestError.message : 'Não foi possível solicitar.'
+    if (
+      requestError instanceof ApiClientError &&
+      requestError.status !== undefined &&
+      requestError.status >= 400 &&
+      requestError.status < 500
+    ) {
+      clearLoanRequestAttempt(currentUserId)
+      pendingAttempt.value = null
+      idempotencyKey.value = null
+    }
+
+    error.value = createdLoanId.value
+      ? 'A solicitação foi registrada, mas não foi possível abrir os detalhes. Tente continuar novamente.'
+      : requestError instanceof Error
+        ? requestError.message
+        : 'Não foi possível solicitar.'
   } finally {
     requesting.value = false
   }
 }
+
+onMounted(() => {
+  if (pendingAttempt.value) {
+    void simulate()
+  }
+})
 </script>
 
 <template>
@@ -111,7 +205,7 @@ async function createLoan() {
                 min="100"
                 max="1000000"
                 step="100"
-                :disabled="loading || requesting"
+                :disabled="loading || requesting || resumingAttempt"
                 :aria-invalid="!Number.isFinite(amount) || amount < 100 || amount > 1000000"
               />
             </span>
@@ -127,7 +221,7 @@ async function createLoan() {
               type="number"
               min="1"
               max="36"
-              :disabled="loading || requesting"
+              :disabled="loading || requesting || resumingAttempt"
               :aria-invalid="
                 !Number.isInteger(installments) || installments < 1 || installments > 36
               "
@@ -138,7 +232,7 @@ async function createLoan() {
                 v-for="preset in installmentPresets"
                 :key="preset"
                 type="button"
-                :disabled="loading || requesting"
+                :disabled="loading || requesting || resumingAttempt"
                 :aria-pressed="installments === preset"
                 :class="{ active: installments === preset }"
                 @click="installments = preset"
@@ -149,12 +243,28 @@ async function createLoan() {
           </div>
 
           <button class="button button--primary" type="submit" :disabled="!canSimulate">
-            {{ loading ? 'Simulando…' : 'Simular condições' }}
+            {{
+              loading
+                ? resumingAttempt
+                  ? 'Retomando…'
+                  : 'Simulando…'
+                : resumingAttempt
+                  ? 'Retomar tentativa'
+                  : 'Simular condições'
+            }}
             <ArrowRight v-if="!loading" :size="17" aria-hidden="true" />
           </button>
         </form>
 
         <p v-if="error" class="form-error" role="alert">{{ error }}</p>
+
+        <aside v-if="resumingAttempt" class="policy-note" role="status">
+          <Info :size="17" aria-hidden="true" />
+          <p>
+            Uma tentativa anterior está sendo retomada com a mesma identificação para evitar um
+            contrato duplicado.
+          </p>
+        </aside>
 
         <aside class="policy-note">
           <Info :size="17" aria-hidden="true" />
@@ -225,7 +335,15 @@ async function createLoan() {
               :disabled="requesting"
               @click="createLoan"
             >
-              {{ requesting ? 'Enviando solicitação…' : 'Solicitar agora' }}
+              {{
+                requesting
+                  ? 'Enviando solicitação…'
+                  : createdLoanId
+                    ? 'Abrir detalhes'
+                    : resumingAttempt
+                      ? 'Continuar solicitação'
+                      : 'Solicitar agora'
+              }}
               <ArrowRight v-if="!requesting" :size="17" aria-hidden="true" />
             </button>
           </div>

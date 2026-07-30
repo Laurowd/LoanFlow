@@ -1,11 +1,17 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { onSessionInvalidated } from '../shared/auth-session'
+import type { AuthUser } from '../services/auth-service'
+import {
+  onSessionInvalidated,
+  onStoredSessionChanged,
+  type StoredSession,
+} from '../shared/auth-session'
 import { useAuthStore } from '../stores/auth-store'
 
 declare module 'vue-router' {
   interface RouteMeta {
     requiresAuth?: boolean
     requiresAdmin?: boolean
+    requiresClient?: boolean
     guestOnly?: boolean
   }
 }
@@ -30,19 +36,19 @@ const router = createRouter({
       path: '/app',
       name: 'user-dashboard',
       component: () => import('../pages/user/UserDashboard.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresClient: true },
     },
     {
       path: '/app/simulate',
       name: 'loan-simulation',
       component: () => import('../pages/user/LoanSimulation.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresClient: true },
     },
     {
       path: '/app/loans',
       name: 'my-loans',
       component: () => import('../pages/user/MyLoans.vue'),
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresClient: true },
     },
     {
       path: '/app/loans/:id',
@@ -94,6 +100,53 @@ onSessionInvalidated(() => {
   }
 })
 
+onStoredSessionChanged((storedSession) => {
+  const auth = useAuthStore()
+  const previousToken = auth.token
+  const previousUserId = auth.user?.id
+  const previousRole = auth.user?.role
+  const session = storedSession as StoredSession<AuthUser> | null
+
+  auth.syncStoredSession(session)
+
+  if (!session) {
+    const currentRoute = router.currentRoute.value
+    const redirect = currentRoute.meta.requiresAuth ? currentRoute.fullPath : undefined
+    void router.replace(loginDestination(redirect))
+    return
+  }
+
+  const currentRoute = router.currentRoute.value
+  const dashboard =
+    session.user.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'user-dashboard' }
+
+  if (currentRoute.meta.guestOnly) {
+    void router.replace(dashboard)
+    return
+  }
+
+  if (currentRoute.meta.requiresAdmin && session.user.role !== 'admin') {
+    void router.replace({ name: 'user-dashboard' })
+    return
+  }
+
+  if (currentRoute.meta.requiresClient && session.user.role !== 'user') {
+    void router.replace({ name: 'admin-dashboard' })
+    return
+  }
+
+  const identityChanged =
+    session.token !== previousToken ||
+    session.user.id !== previousUserId ||
+    session.user.role !== previousRole
+
+  if (!identityChanged) {
+    return
+  }
+
+  void router.replace(dashboard)
+})
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   auth.restoreSession()
@@ -118,6 +171,10 @@ router.beforeEach(async (to) => {
 
   if (to.meta.requiresAdmin && auth.user?.role !== 'admin') {
     return { name: 'user-dashboard' }
+  }
+
+  if (to.meta.requiresClient && auth.user?.role !== 'user') {
+    return { name: 'admin-dashboard' }
   }
 
   return true

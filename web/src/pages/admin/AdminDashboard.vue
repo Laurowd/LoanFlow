@@ -10,8 +10,10 @@ import MetricCard from '../../components/MetricCard.vue'
 import { getAdminLoans, type Loan } from '../../services/loan-service'
 
 const loans = ref<Loan[]>([])
+const historyTruncated = ref(false)
 const loading = ref(true)
 const error = ref('')
+const dashboardLoanLimit = 25
 
 const pendingLoans = computed(() => loans.value.filter((loan) => loan.status === 'pending_review'))
 const approvedLoans = computed(() =>
@@ -26,13 +28,24 @@ const highRiskLoans = computed(() =>
     return score < 650 || (income > 0 && installment / income > 0.3)
   }),
 )
+const emptyQueueTitle = computed(() =>
+  historyTruncated.value ? 'Nenhuma pendência na amostra recente' : 'Fila pendente zerada',
+)
+const emptyQueueDescription = computed(() =>
+  historyTruncated.value
+    ? `Não há propostas aguardando decisão entre as ${dashboardLoanLimit} mais recentes. Consulte a fila para verificar as demais páginas.`
+    : 'Não há propostas aguardando decisão manual neste momento.',
+)
 
 async function loadDashboard() {
   loading.value = true
   error.value = ''
+  historyTruncated.value = false
 
   try {
-    loans.value = await getAdminLoans()
+    const page = await getAdminLoans({ limit: dashboardLoanLimit })
+    loans.value = page.loans
+    historyTruncated.value = page.nextCursor !== null
   } catch (requestError) {
     error.value =
       requestError instanceof Error ? requestError.message : 'Não foi possível carregar a operação.'
@@ -52,40 +65,45 @@ onMounted(loadDashboard)
   >
     <div v-if="!loading && !error" class="dashboard-grid dashboard-grid--four">
       <MetricCard
-        label="Pendentes"
+        label="Pendentes recentes"
         :value="pendingLoans.length"
-        description="Aguardando decisão manual."
+        :description="`Aguardando decisão entre as ${dashboardLoanLimit} propostas mais recentes.`"
         :icon="Clock3"
         tone="warning"
       />
       <MetricCard
-        label="Aprovados"
+        label="Aprovados recentes"
         :value="approvedLoans.length"
-        description="Liberados pela regra ou pela operação."
+        :description="`Liberados entre as ${dashboardLoanLimit} propostas mais recentes.`"
         :icon="CircleCheck"
       />
       <MetricCard
-        label="Rejeitados"
+        label="Rejeitados recentes"
         :value="rejectedLoans.length"
-        description="Decisões negativas registradas."
+        :description="`Decisões negativas entre as ${dashboardLoanLimit} propostas mais recentes.`"
         :icon="CircleX"
       />
       <MetricCard
-        label="Atenção de risco"
+        label="Risco recente"
         :value="highRiskLoans.length"
-        description="Score abaixo de 650 ou parcela acima de 30% da renda."
+        description="Na amostra: score abaixo de 650 ou parcela acima de 30% da renda."
         :icon="TriangleAlert"
         tone="warning"
       />
     </div>
 
+    <p v-if="!loading && !error && historyTruncated" class="dashboard-scope" role="status">
+      <TriangleAlert :size="17" aria-hidden="true" />
+      Estes indicadores são uma amostra recente. A fila completa é carregada em páginas sob demanda.
+    </p>
+
     <section v-if="!loading && !error" class="section-heading">
       <div>
         <span class="eyebrow">Fila de revisão</span>
-        <h2>Propostas mais recentes</h2>
+        <h2>Propostas pendentes mais recentes</h2>
       </div>
       <RouterLink class="button button--primary" :to="{ name: 'admin-loans' }">
-        Abrir fila completa
+        Abrir fila de propostas
         <ArrowRight :size="17" aria-hidden="true" />
       </RouterLink>
     </section>
@@ -105,10 +123,16 @@ onMounted(loadDashboard)
     <div v-else-if="pendingLoans.length" class="loan-grid">
       <LoanCard v-for="loan in pendingLoans.slice(0, 4)" :key="loan.id" :loan="loan" admin />
     </div>
-    <EmptyState
-      v-else
-      title="Fila pendente zerada"
-      description="Não há propostas aguardando decisão manual neste momento."
-    />
+    <EmptyState v-else :title="emptyQueueTitle" :description="emptyQueueDescription" />
   </AppShell>
 </template>
+
+<style scoped>
+.dashboard-scope {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+</style>

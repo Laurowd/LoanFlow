@@ -10,7 +10,7 @@ import {
   UserRound,
   X,
 } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth-store'
 import LoanFlowMark from './LoanFlowMark.vue'
@@ -38,6 +38,12 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const drawerOpen = ref(false)
+const mobileViewport = ref(false)
+const menuButton = ref<HTMLButtonElement | null>(null)
+const sidebar = ref<HTMLElement | null>(null)
+const sidebarCloseButton = ref<HTMLButtonElement | null>(null)
+let previouslyFocused: HTMLElement | null = null
+let mobileMediaQuery: MediaQueryList | null = null
 
 const navLinks = computed<NavigationItem[]>(() => {
   const clientLinks: NavigationItem[] = [
@@ -96,34 +102,120 @@ watch(
   },
 )
 
+watch(drawerOpen, async (open) => {
+  if (open) {
+    previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : menuButton.value
+    await nextTick()
+    sidebarCloseButton.value?.focus()
+    return
+  }
+
+  await nextTick()
+
+  if (previouslyFocused?.isConnected) {
+    previouslyFocused.focus()
+  }
+
+  previouslyFocused = null
+})
+
+function openDrawer() {
+  drawerOpen.value = true
+}
+
+function closeDrawer() {
+  drawerOpen.value = false
+}
+
+function drawerFocusableElements() {
+  if (!sidebar.value) {
+    return []
+  }
+
+  return Array.from(
+    sidebar.value.querySelectorAll<HTMLElement>(
+      'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => element.offsetParent !== null)
+}
+
 function handleEscape(event: KeyboardEvent) {
+  if (!drawerOpen.value) {
+    return
+  }
+
   if (event.key === 'Escape') {
-    drawerOpen.value = false
+    event.preventDefault()
+    closeDrawer()
+    return
+  }
+
+  if (event.key !== 'Tab') {
+    return
+  }
+
+  const focusable = drawerFocusableElements()
+
+  if (!focusable.length) {
+    event.preventDefault()
+    return
+  }
+
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+
+  if (!sidebar.value?.contains(document.activeElement)) {
+    event.preventDefault()
+    first.focus()
+  } else if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+function updateMobileViewport(event: MediaQueryListEvent) {
+  mobileViewport.value = event.matches
+
+  if (!event.matches) {
+    closeDrawer()
   }
 }
 
 function logout() {
   auth.logout()
-  drawerOpen.value = false
+  closeDrawer()
   router.push({ name: 'login' })
 }
 
-onMounted(() => window.addEventListener('keydown', handleEscape))
-onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
+onMounted(() => {
+  mobileMediaQuery = window.matchMedia('(max-width: 1023px)')
+  mobileViewport.value = mobileMediaQuery.matches
+  mobileMediaQuery.addEventListener('change', updateMobileViewport)
+  window.addEventListener('keydown', handleEscape)
+})
+onBeforeUnmount(() => {
+  mobileMediaQuery?.removeEventListener('change', updateMobileViewport)
+  window.removeEventListener('keydown', handleEscape)
+})
 </script>
 
 <template>
   <div class="app-shell">
     <a class="skip-link" href="#main-content">Ir para o conteúdo</a>
 
-    <header class="mobile-bar">
+    <header class="mobile-bar" :inert="drawerOpen">
       <button
+        ref="menuButton"
         class="mobile-bar__menu"
         type="button"
         aria-label="Abrir menu principal"
         aria-controls="app-navigation"
         :aria-expanded="drawerOpen"
-        @click="drawerOpen = true"
+        @click="openDrawer"
       >
         <Menu :size="22" aria-hidden="true" />
       </button>
@@ -135,19 +227,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
     </header>
 
     <Transition name="fade">
-      <button
-        v-if="drawerOpen"
-        class="drawer-backdrop"
-        type="button"
-        aria-label="Fechar menu"
-        @click="drawerOpen = false"
-      />
+      <div v-if="drawerOpen" class="drawer-backdrop" aria-hidden="true" @click="closeDrawer" />
     </Transition>
 
     <aside
       id="app-navigation"
+      ref="sidebar"
       class="sidebar"
       :class="{ 'sidebar--open': drawerOpen }"
+      :inert="mobileViewport && !drawerOpen"
+      :aria-hidden="mobileViewport && !drawerOpen ? 'true' : undefined"
+      :role="mobileViewport && drawerOpen ? 'dialog' : undefined"
+      :aria-modal="mobileViewport && drawerOpen ? 'true' : undefined"
       aria-label="Navegação principal"
     >
       <div class="sidebar__top">
@@ -159,10 +250,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
           </span>
         </RouterLink>
         <button
+          ref="sidebarCloseButton"
           class="sidebar__close"
           type="button"
           aria-label="Fechar menu"
-          @click="drawerOpen = false"
+          @click="closeDrawer"
         >
           <X :size="22" aria-hidden="true" />
         </button>
@@ -204,17 +296,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
       </div>
     </aside>
 
-    <main id="main-content" class="workspace" tabindex="-1">
+    <main id="main-content" class="workspace" tabindex="-1" :inert="drawerOpen">
       <div class="workspace__inner">
         <PageHeader :eyebrow="pageEyebrow" :title="title" :subtitle="subtitle">
-          <template v-if="auth.user?.role === 'admin'" #actions>
-            <RouterLink
-              class="button button--quiet"
-              :to="{ name: section === 'admin' ? 'user-dashboard' : 'admin-dashboard' }"
-            >
-              <UserRound v-if="section === 'admin'" :size="17" aria-hidden="true" />
-              <ShieldCheck v-else :size="17" aria-hidden="true" />
-              {{ section === 'admin' ? 'Ver como cliente' : 'Ir para a operação' }}
+          <template v-if="auth.user?.role === 'admin' && section === 'client'" #actions>
+            <RouterLink class="button button--quiet" :to="{ name: 'admin-dashboard' }">
+              <ShieldCheck :size="17" aria-hidden="true" />
+              Ir para a operação
             </RouterLink>
           </template>
         </PageHeader>
@@ -268,6 +356,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEscape))
   background: var(--color-sidebar);
   border-right: 1px solid var(--color-border);
   padding: var(--space-5) var(--space-4);
+  overflow-y: auto;
 }
 
 .sidebar__top,

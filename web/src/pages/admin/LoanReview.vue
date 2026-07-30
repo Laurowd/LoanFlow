@@ -19,6 +19,7 @@ import EmptyState from '../../components/EmptyState.vue'
 import InstallmentTable from '../../components/InstallmentTable.vue'
 import LoadingSkeleton from '../../components/LoadingSkeleton.vue'
 import StatusBadge from '../../components/StatusBadge.vue'
+import { ApiClientError, isAmbiguousRequestError } from '../../services/api'
 import {
   approveLoan,
   getAdminLoan,
@@ -143,6 +144,29 @@ async function confirmDecision() {
       success.value = 'Proposta rejeitada e justificativa registrada.'
     }
   } catch (requestError) {
+    const shouldReconcile =
+      isAmbiguousRequestError(requestError) ||
+      (requestError instanceof ApiClientError && requestError.code === 'LOAN_NOT_PENDING')
+
+    if (shouldReconcile) {
+      try {
+        const refreshedDetails = await getAdminLoan(loanId.value)
+
+        if (refreshedDetails.loan.status !== 'pending_review') {
+          details.value = refreshedDetails
+          success.value =
+            action === 'approve' && refreshedDetails.loan.status === 'approved'
+              ? 'A aprovação foi confirmada e os dados da proposta foram atualizados.'
+              : action === 'reject' && refreshedDetails.loan.status === 'rejected'
+                ? 'A rejeição foi confirmada e os dados da proposta foram atualizados.'
+                : 'A proposta já recebeu uma decisão. Os dados exibidos foram atualizados.'
+          return
+        }
+      } catch {
+        // Preserve the original transition error when reconciliation is unavailable.
+      }
+    }
+
     error.value =
       requestError instanceof Error ? requestError.message : 'Não foi possível registrar a decisão.'
   } finally {
@@ -176,7 +200,13 @@ onMounted(loadDetails)
         Tentar novamente
       </button>
     </EmptyState>
-    <p v-else-if="error" class="form-error" role="alert">{{ error }}</p>
+    <div v-else-if="error" class="form-error decision-error" role="alert">
+      <span>{{ error }}</span>
+      <button class="button button--quiet" type="button" @click="loadDetails">
+        <RefreshCw :size="16" aria-hidden="true" />
+        Atualizar proposta
+      </button>
+    </div>
     <p v-if="success" class="form-success success-message" role="status">
       <CircleCheck :size="18" aria-hidden="true" />
       {{ success }}
@@ -380,6 +410,20 @@ onMounted(loadDetails)
 
 .success-message {
   gap: var(--space-2);
+}
+
+.decision-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+@media (max-width: 600px) {
+  .decision-error {
+    align-items: stretch;
+    flex-direction: column;
+  }
 }
 
 .proposal-meta {

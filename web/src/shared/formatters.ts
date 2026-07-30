@@ -15,6 +15,13 @@ export function formatDate(value: string | null | undefined) {
     return '—'
   }
 
+  const civilDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+
+  if (civilDate) {
+    const [, year, month, day] = civilDate
+    return `${day}/${month}/${year}`
+  }
+
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : dateFormatter.format(date)
 }

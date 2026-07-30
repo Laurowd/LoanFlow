@@ -17,6 +17,7 @@ const details = ref<LoanDetails | null>(null)
 const loading = ref(true)
 const error = ref('')
 const success = ref('')
+const refreshWarning = ref('')
 const payingId = ref<string | null>(null)
 const confirmingInstallmentId = ref<string | null>(null)
 
@@ -44,6 +45,7 @@ const nextPendingInstallment = computed(
 async function loadDetails() {
   loading.value = true
   error.value = ''
+  refreshWarning.value = ''
 
   try {
     details.value = await getLoan(loanId.value)
@@ -69,11 +71,31 @@ async function confirmPayment() {
   payingId.value = id
   error.value = ''
   success.value = ''
+  refreshWarning.value = ''
 
   try {
-    await payInstallment(id)
-    await loadDetails()
-    success.value = 'Parcela paga com sucesso.'
+    const paymentResult = await payInstallment(id)
+
+    if (details.value) {
+      details.value = {
+        loan: paymentResult.loan,
+        installments: details.value.installments.map((installment) =>
+          installment.id === paymentResult.installment.id ? paymentResult.installment : installment,
+        ),
+      }
+    }
+
+    success.value = 'Pagamento registrado com sucesso.'
+    loading.value = true
+
+    try {
+      details.value = await getLoan(loanId.value)
+    } catch {
+      refreshWarning.value =
+        'O pagamento foi confirmado, mas não foi possível atualizar todos os dados do contrato. Os dados exibidos refletem a confirmação recebida.'
+    } finally {
+      loading.value = false
+    }
   } catch (requestError) {
     error.value =
       requestError instanceof Error ? requestError.message : 'Não foi possível pagar a parcela.'
@@ -111,6 +133,13 @@ onMounted(loadDetails)
       <CircleCheck :size="18" aria-hidden="true" />
       {{ success }}
     </p>
+    <div v-if="refreshWarning" class="form-error refresh-warning" role="alert">
+      <span>{{ refreshWarning }}</span>
+      <button class="button button--quiet" type="button" @click="loadDetails">
+        <RefreshCw :size="16" aria-hidden="true" />
+        Atualizar contrato
+      </button>
+    </div>
     <LoadingSkeleton v-if="loading" label="Carregando detalhes do empréstimo" :cards="3" />
 
     <template v-else-if="loan && !(error && !details)">
@@ -217,6 +246,17 @@ onMounted(loadDetails)
   gap: var(--space-2);
 }
 
+.refresh-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.refresh-warning .button {
+  flex: 0 0 auto;
+}
+
 .contract-meta {
   flex-wrap: wrap;
   justify-content: space-between;
@@ -310,6 +350,11 @@ onMounted(loadDetails)
 }
 
 @media (max-width: 767px) {
+  .refresh-warning {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .payment-progress {
     min-width: 0;
     text-align: left;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, RefreshCw, Search, TriangleAlert } from '@lucide/vue'
+import { ArrowRight, ChevronDown, RefreshCw, Search, TriangleAlert } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppShell from '../../components/AppShell.vue'
@@ -10,22 +10,35 @@ import { getAdminLoans, type Loan } from '../../services/loan-service'
 import { formatCurrency, formatDate, formatPercent } from '../../shared/formatters'
 
 const loans = ref<Loan[]>([])
+const nextCursor = ref<string | null>(null)
 const loading = ref(true)
+const loadingMore = ref(false)
 const error = ref('')
-const statusFilter = ref('')
+const pageError = ref('')
+const statusFilter = ref<Loan['status'] | ''>('')
 const searchQuery = ref('')
 const priorityOnly = ref(false)
+const pageSize = 25
+const seenCursors = new Set<string>()
+let requestGeneration = 0
 
-const filters: Array<{ label: string; value: string; statuses?: Loan['status'][] }> = [
+const filters: Array<{ label: string; value: Loan['status'] | '' }> = [
   { label: 'Todos', value: '' },
-  { label: 'Pendentes', value: 'pending', statuses: ['pending_review'] },
-  { label: 'Aprovados', value: 'approved', statuses: ['auto_approved', 'approved', 'active'] },
-  { label: 'Rejeitados', value: 'rejected', statuses: ['rejected'] },
-  { label: 'Quitados', value: 'paid', statuses: ['paid'] },
+  { label: 'Em revisão', value: 'pending_review' },
+  { label: 'Autoaprovados', value: 'auto_approved' },
+  { label: 'Aprovados', value: 'approved' },
+  { label: 'Ativos', value: 'active' },
+  { label: 'Rejeitados', value: 'rejected' },
+  { label: 'Quitados', value: 'paid' },
 ]
 
 const activeFilter = computed(
   () => filters.find((filter) => filter.value === statusFilter.value) ?? filters[0],
+)
+const loadedProposalScope = computed(() =>
+  loans.value.length === 1
+    ? '1 proposta já carregada'
+    : `${loans.value.length} propostas já carregadas`,
 )
 
 function isPriority(loan: Loan) {
@@ -39,8 +52,7 @@ const filteredLoans = computed(() => {
   const query = searchQuery.value.trim().toLocaleLowerCase('pt-BR')
 
   return loans.value.filter((loan) => {
-    const matchesStatus =
-      !activeFilter.value.statuses || activeFilter.value.statuses.includes(loan.status)
+    const matchesStatus = !statusFilter.value || loan.status === statusFilter.value
     const matchesPriority = !priorityOnly.value || isPriority(loan)
     const matchesSearch =
       !query ||
@@ -57,18 +69,109 @@ function commitmentLabel(loan: Loan) {
   return income > 0 ? formatPercent(Number(loan.installment_value) / income, true) : '—'
 }
 
+function uniqueLoans(loanList: Loan[], knownIds = new Set<string>()) {
+  return loanList.filter((loan) => {
+    if (knownIds.has(loan.id)) {
+      return false
+    }
+
+    knownIds.add(loan.id)
+    return true
+  })
+}
+
+function assertUnseenCursor(currentCursor: string, candidateCursor: string | null) {
+  if (candidateCursor && (candidateCursor === currentCursor || seenCursors.has(candidateCursor))) {
+    throw new Error('A paginação de propostas retornou um cursor já utilizado.')
+  }
+}
+
 async function loadLoans() {
+  const generation = ++requestGeneration
+  const requestedStatus = statusFilter.value || undefined
   loading.value = true
+  loadingMore.value = false
   error.value = ''
+  pageError.value = ''
+  nextCursor.value = null
+  seenCursors.clear()
 
   try {
-    loans.value = await getAdminLoans()
+    const page = await getAdminLoans({
+      limit: pageSize,
+      ...(requestedStatus ? { status: requestedStatus } : {}),
+    })
+
+    if (generation !== requestGeneration) {
+      return
+    }
+
+    loans.value = uniqueLoans(page.loans)
+    nextCursor.value = page.nextCursor
   } catch (requestError) {
+    if (generation !== requestGeneration) {
+      return
+    }
+
     error.value =
       requestError instanceof Error ? requestError.message : 'Não foi possível carregar a fila.'
   } finally {
-    loading.value = false
+    if (generation === requestGeneration) {
+      loading.value = false
+    }
   }
+}
+
+async function loadMore() {
+  if (!nextCursor.value || loading.value || loadingMore.value) {
+    return
+  }
+
+  const generation = requestGeneration
+  const currentCursor = nextCursor.value
+  const requestedStatus = statusFilter.value || undefined
+  loadingMore.value = true
+  pageError.value = ''
+
+  try {
+    const page = await getAdminLoans({
+      cursor: currentCursor,
+      limit: pageSize,
+      ...(requestedStatus ? { status: requestedStatus } : {}),
+    })
+
+    if (generation !== requestGeneration) {
+      return
+    }
+
+    assertUnseenCursor(currentCursor, page.nextCursor)
+    seenCursors.add(currentCursor)
+    const knownIds = new Set(loans.value.map((loan) => loan.id))
+    loans.value.push(...uniqueLoans(page.loans, knownIds))
+    nextCursor.value = page.nextCursor
+  } catch (requestError) {
+    if (generation !== requestGeneration) {
+      return
+    }
+
+    pageError.value =
+      requestError instanceof Error
+        ? requestError.message
+        : 'Não foi possível carregar mais propostas.'
+  } finally {
+    if (generation === requestGeneration) {
+      loadingMore.value = false
+    }
+  }
+}
+
+function selectStatusFilter(status: Loan['status'] | '') {
+  if (statusFilter.value === status) {
+    return
+  }
+
+  statusFilter.value = status
+  void loadLoans()
 }
 
 onMounted(loadLoans)
@@ -112,15 +215,20 @@ onMounted(loadLoans)
           type="button"
           :class="{ active: statusFilter === filter.value }"
           :aria-pressed="statusFilter === filter.value"
-          @click="statusFilter = filter.value"
+          @click="selectStatusFilter(filter.value)"
         >
           {{ filter.label }}
         </button>
       </div>
-      <span v-if="!loading && !error" class="result-count"
-        >{{ filteredLoans.length }} propostas</span
-      >
+      <span v-if="!loading && !error" class="result-count">
+        {{ filteredLoans.length }} de {{ loans.length }} carregadas · {{ activeFilter.label }}
+      </span>
     </div>
+
+    <p v-if="!loading && !error" class="filter-scope" role="status">
+      Busca e prioridade consideram somente {{ loadedProposalScope }} para esta seleção. O status é
+      consultado diretamente no servidor.
+    </p>
 
     <EmptyState
       v-if="error"
@@ -135,67 +243,86 @@ onMounted(loadLoans)
     </EmptyState>
     <LoadingSkeleton v-else-if="loading" label="Carregando propostas" :cards="4" />
 
-    <div v-else-if="filteredLoans.length" class="table-frame">
-      <table class="responsive-table proposal-table">
-        <thead>
-          <tr>
-            <th>Cliente</th>
-            <th>Solicitado</th>
-            <th>Score</th>
-            <th>Renda</th>
-            <th>Comprometimento</th>
-            <th>Status</th>
-            <th>Criado em</th>
-            <th class="table-action">Ação</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="loan in filteredLoans"
-            :key="loan.id"
-            :class="{ 'proposal-row--priority': isPriority(loan) }"
-          >
-            <td data-label="Cliente">
-              <strong>{{ loan.user_name ?? 'Cliente' }}</strong>
-              <small>{{ loan.user_email }}</small>
-            </td>
-            <td data-label="Solicitado">
-              <strong class="figure">{{ formatCurrency(loan.amount) }}</strong>
-            </td>
-            <td data-label="Score">
-              <span class="figure">{{ loan.user_credit_score ?? '—' }}</span>
-            </td>
-            <td data-label="Renda">
-              <span class="figure">{{
-                loan.user_monthly_income ? formatCurrency(loan.user_monthly_income) : '—'
-              }}</span>
-            </td>
-            <td data-label="Comprometimento">
-              <span class="figure" :class="{ 'risk-value': isPriority(loan) }">{{
-                commitmentLabel(loan)
-              }}</span>
-            </td>
-            <td data-label="Status"><StatusBadge :status="loan.status" /></td>
-            <td data-label="Criado em">{{ formatDate(loan.created_at) }}</td>
-            <td class="table-action" data-label="Ação">
-              <RouterLink
-                class="review-link"
-                :to="{ name: 'admin-loan-review', params: { id: loan.id } }"
-              >
-                {{ loan.status === 'pending_review' ? 'Revisar' : 'Ver análise' }}
-                <ArrowRight :size="15" aria-hidden="true" />
-              </RouterLink>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <template v-else>
+      <div v-if="filteredLoans.length" class="table-frame">
+        <table class="responsive-table proposal-table">
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Solicitado</th>
+              <th>Score</th>
+              <th>Renda</th>
+              <th>Comprometimento</th>
+              <th>Status</th>
+              <th>Criado em</th>
+              <th class="table-action">Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="loan in filteredLoans"
+              :key="loan.id"
+              :class="{ 'proposal-row--priority': isPriority(loan) }"
+            >
+              <td data-label="Cliente">
+                <strong>{{ loan.user_name ?? 'Cliente' }}</strong>
+                <small>{{ loan.user_email }}</small>
+              </td>
+              <td data-label="Solicitado">
+                <strong class="figure">{{ formatCurrency(loan.amount) }}</strong>
+              </td>
+              <td data-label="Score">
+                <span class="figure">{{ loan.user_credit_score ?? '—' }}</span>
+              </td>
+              <td data-label="Renda">
+                <span class="figure">{{
+                  loan.user_monthly_income ? formatCurrency(loan.user_monthly_income) : '—'
+                }}</span>
+              </td>
+              <td data-label="Comprometimento">
+                <span class="figure" :class="{ 'risk-value': isPriority(loan) }">{{
+                  commitmentLabel(loan)
+                }}</span>
+              </td>
+              <td data-label="Status"><StatusBadge :status="loan.status" /></td>
+              <td data-label="Criado em">{{ formatDate(loan.created_at) }}</td>
+              <td class="table-action" data-label="Ação">
+                <RouterLink
+                  class="review-link"
+                  :to="{ name: 'admin-loan-review', params: { id: loan.id } }"
+                >
+                  {{ loan.status === 'pending_review' ? 'Revisar' : 'Ver análise' }}
+                  <ArrowRight :size="15" aria-hidden="true" />
+                </RouterLink>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-    <EmptyState
-      v-else
-      title="Nenhuma proposta encontrada"
-      description="Ajuste os filtros ou a busca para ampliar os resultados da fila."
-    />
+      <EmptyState
+        v-else
+        title="Nenhuma proposta encontrada"
+        description="Ajuste a busca ou a prioridade e, se houver mais páginas, carregue outros resultados deste status."
+      />
+
+      <p v-if="pageError" class="form-error pagination-feedback" role="alert">
+        {{ pageError }}
+      </p>
+      <div v-if="nextCursor" class="pagination-actions">
+        <button
+          class="button button--quiet"
+          type="button"
+          :disabled="loadingMore"
+          @click="loadMore"
+        >
+          <RefreshCw v-if="loadingMore" class="spin" :size="16" aria-hidden="true" />
+          <ChevronDown v-else :size="16" aria-hidden="true" />
+          {{ loadingMore ? 'Carregando…' : 'Carregar mais propostas' }}
+        </button>
+        <small>{{ loadedProposalScope }} nesta seleção.</small>
+      </div>
+    </template>
   </AppShell>
 </template>
 
@@ -253,6 +380,11 @@ onMounted(loadLoans)
   text-transform: uppercase;
 }
 
+.filter-scope {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .proposal-table {
   min-width: 1120px;
 }
@@ -279,6 +411,31 @@ onMounted(loadLoans)
 
 .review-link:hover {
   color: var(--color-accent-hover);
+}
+
+.pagination-actions {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.pagination-actions small {
+  color: var(--color-text-muted);
+}
+
+.pagination-feedback {
+  margin-top: var(--space-4);
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @media (max-width: 767px) {

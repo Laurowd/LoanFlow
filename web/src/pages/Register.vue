@@ -3,7 +3,8 @@ import { ArrowRight, Eye, EyeOff } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AuthLayout from '../components/AuthLayout.vue'
-import { register } from '../services/auth-service'
+import { isAmbiguousRequestError } from '../services/api'
+import { register, type LoginPayload, type RegisterPayload } from '../services/auth-service'
 import { formatCpf, onlyDigits } from '../shared/formatters'
 import { useAuthStore } from '../stores/auth-store'
 
@@ -19,13 +20,18 @@ const creditScore = ref<number | string>(690)
 const loading = ref(false)
 const error = ref('')
 const showPassword = ref(false)
+const pendingLoginCredentials = ref<Readonly<LoginPayload> | null>(null)
+const registrationUncertain = ref(false)
 
 const monthlyIncomeValue = computed(() => Number(monthlyIncome.value))
 const creditScoreValue = computed(() => Number(creditScore.value))
+const monthlyIncomeHasValidCents = computed(() => {
+  const cents = monthlyIncomeValue.value * 100
+  return Number.isFinite(cents) && Math.abs(cents - Math.round(cents)) < 1e-7
+})
 const cpfDigits = computed(() => onlyDigits(cpf.value))
 const emailIsValid = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()))
-
-const canSubmit = computed(
+const registrationIsValid = computed(
   () =>
     name.value.trim().length >= 3 &&
     name.value.trim().length <= 120 &&
@@ -37,12 +43,27 @@ const canSubmit = computed(
     Number.isFinite(monthlyIncomeValue.value) &&
     monthlyIncomeValue.value > 0 &&
     monthlyIncomeValue.value <= 10_000_000 &&
+    monthlyIncomeHasValidCents.value &&
     Number.isFinite(creditScoreValue.value) &&
     Number.isInteger(creditScoreValue.value) &&
     creditScoreValue.value > 0 &&
-    creditScoreValue.value <= 1000 &&
-    !loading.value,
+    creditScoreValue.value <= 1000,
 )
+const canSubmit = computed(
+  () => !loading.value && (Boolean(pendingLoginCredentials.value) || registrationIsValid.value),
+)
+const formLocked = computed(() => loading.value || Boolean(pendingLoginCredentials.value))
+const submitLabel = computed(() => {
+  if (loading.value) {
+    return pendingLoginCredentials.value ? 'Entrando…' : 'Criando conta…'
+  }
+
+  if (registrationUncertain.value) {
+    return 'Verificar cadastro e entrar'
+  }
+
+  return pendingLoginCredentials.value ? 'Tentar entrar novamente' : 'Criar e entrar'
+})
 
 function updateCpf(event: Event) {
   const input = event.target as HTMLInputElement
@@ -59,25 +80,62 @@ async function submit() {
   error.value = ''
 
   try {
-    await register({
-      name: name.value.trim(),
-      email: email.value.trim(),
-      password: password.value,
-      cpf: cpfDigits.value,
-      monthlyIncome: monthlyIncomeValue.value,
-      creditScore: creditScoreValue.value,
-    })
+    let credentials = pendingLoginCredentials.value
 
-    const session = await auth.login({ email: email.value.trim(), password: password.value })
+    if (!credentials) {
+      const registrationPayload: Readonly<RegisterPayload> = Object.freeze({
+        name: name.value.trim(),
+        email: email.value.trim(),
+        password: password.value,
+        cpf: cpfDigits.value,
+        monthlyIncome: monthlyIncomeValue.value,
+        creditScore: creditScoreValue.value,
+      })
+      const credentialsSnapshot: Readonly<LoginPayload> = Object.freeze({
+        email: registrationPayload.email,
+        password: registrationPayload.password,
+      })
+
+      try {
+        await register(registrationPayload)
+      } catch (requestError) {
+        if (isAmbiguousRequestError(requestError)) {
+          pendingLoginCredentials.value = credentialsSnapshot
+          registrationUncertain.value = true
+        }
+
+        throw requestError
+      }
+
+      pendingLoginCredentials.value = credentialsSnapshot
+      registrationUncertain.value = false
+      credentials = credentialsSnapshot
+    }
+
+    const session = await auth.login(credentials)
     await router.push(
       session.user.role === 'admin' ? { name: 'admin-dashboard' } : { name: 'user-dashboard' },
     )
   } catch (requestError) {
-    error.value =
-      requestError instanceof Error ? requestError.message : 'Não foi possível criar a conta.'
+    const message =
+      requestError instanceof Error ? requestError.message : 'Não foi possível concluir a operação.'
+
+    if (registrationUncertain.value) {
+      error.value = `Não foi possível confirmar se a conta foi criada. ${message} Verifique o cadastro antes de reenviá-lo.`
+    } else {
+      error.value = pendingLoginCredentials.value
+        ? `Sua conta foi criada, mas não foi possível entrar automaticamente. ${message} Tente entrar novamente.`
+        : message
+    }
   } finally {
     loading.value = false
   }
+}
+
+function restartRegistration() {
+  pendingLoginCredentials.value = null
+  registrationUncertain.value = false
+  error.value = ''
 }
 </script>
 
@@ -94,7 +152,7 @@ async function submit() {
     </div>
 
     <form class="registration-form" novalidate @submit.prevent="submit">
-      <fieldset>
+      <fieldset :disabled="formLocked">
         <legend>Identificação</legend>
         <div class="form-grid form-grid--two">
           <label class="field-span" for="register-name">
@@ -191,7 +249,7 @@ async function submit() {
         </div>
       </fieldset>
 
-      <fieldset>
+      <fieldset :disabled="formLocked">
         <legend>Perfil financeiro simulado</legend>
         <div class="form-grid form-grid--two">
           <label for="register-income">
@@ -212,7 +270,8 @@ async function submit() {
                 :aria-invalid="
                   !Number.isFinite(monthlyIncomeValue) ||
                   monthlyIncomeValue <= 0 ||
-                  monthlyIncomeValue > 10000000
+                  monthlyIncomeValue > 10000000 ||
+                  !monthlyIncomeHasValidCents
                 "
                 @input="error = ''"
               />
@@ -252,8 +311,17 @@ async function submit() {
       <p v-if="error" class="form-error" role="alert">{{ error }}</p>
 
       <button class="button button--primary auth-submit" type="submit" :disabled="!canSubmit">
-        {{ loading ? 'Criando conta…' : 'Criar e entrar' }}
+        {{ submitLabel }}
         <ArrowRight v-if="!loading" :size="18" aria-hidden="true" />
+      </button>
+      <button
+        v-if="registrationUncertain"
+        class="button button--quiet auth-submit"
+        type="button"
+        :disabled="loading"
+        @click="restartRegistration"
+      >
+        Revisar e reenviar cadastro
       </button>
     </form>
 
