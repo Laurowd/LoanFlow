@@ -1,7 +1,5 @@
 # LoanFlow
 
-[![CI](https://github.com/Laurowd/Loan-Management-API/actions/workflows/ci.yml/badge.svg)](https://github.com/Laurowd/Loan-Management-API/actions/workflows/ci.yml)
-
 LoanFlow é um MVP full stack de gestão de empréstimos criado para demonstrar uma jornada de crédito completa: cadastro, autenticação, simulação, aprovação automática ou manual, cronograma de parcelas, pagamento demonstrativo e operação administrativa.
 
 > Este projeto usa dados e pagamentos fictícios. Ele é adequado para estudo, demonstração e portfólio; não deve processar crédito real sem as adaptações descritas em [Limites do projeto](#limites-do-projeto).
