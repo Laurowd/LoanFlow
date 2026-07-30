@@ -52,7 +52,7 @@ describe('Cadastro de cliente', () => {
       `${apiUrl}/auth/login`,
       response({ token: 'cypress-token', user: registeredUser }),
     ).as('login')
-    cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] })).as('getLoans')
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
 
     cy.visit('/register')
     fillRegistration()
@@ -79,13 +79,97 @@ describe('Cadastro de cliente', () => {
     cy.contains('Nenhuma solicitação ainda').should('be.visible')
   })
 
-  it('exibe o erro da API e não tenta autenticar quando o e-mail já existe', () => {
+  it('mantém o cadastro imutável e repete somente o login quando o acesso automático falha', () => {
+    const registeredUser = { ...customer, name: registration.name, email: registration.email }
+    let createCalls = 0
+    let loginCalls = 0
+
+    cy.intercept('POST', `${apiUrl}/users`, (request) => {
+      createCalls += 1
+      request.reply({
+        ...response({ user: registeredUser }, 201),
+        delay: 250,
+      })
+    }).as('createUser')
+    cy.intercept('POST', `${apiUrl}/auth/login`, (request) => {
+      loginCalls += 1
+
+      request.reply(
+        loginCalls === 1
+          ? response({ message: 'Temporary failure', code: 'TEMPORARY_FAILURE' }, 503)
+          : response({ token: 'retry-token', user: registeredUser }),
+      )
+    }).as('login')
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
+
+    cy.visit('/register')
+    fillRegistration()
+    cy.contains('button', 'Criar e entrar').click()
+
+    cy.get('fieldset').should('be.disabled')
+    cy.get('[data-cy="email-input"]').should('be.disabled')
+    cy.get('[data-cy="password-input"]').should('be.disabled')
+    cy.wait('@createUser')
+    cy.wait('@login')
+
+    cy.contains('.form-error', 'Sua conta foi criada').should('be.visible')
+    cy.get('fieldset').should('be.disabled')
+    cy.contains('button', 'Tentar entrar novamente').should('not.be.disabled').click()
+
+    cy.wait('@login').its('request.body').should('deep.equal', {
+      email: registration.email,
+      password,
+    })
+    cy.wait('@getLoans')
+    cy.location('pathname').should('eq', '/app')
+    cy.then(() => {
+      expect(createCalls).to.equal(1)
+      expect(loginCalls).to.equal(2)
+    })
+  })
+
+  it('reconcilia o cadastro pelo login quando a resposta de criação se perde', () => {
+    const registeredUser = { ...customer, name: registration.name, email: registration.email }
+    let createCalls = 0
+
+    cy.intercept('POST', `${apiUrl}/users`, (request) => {
+      createCalls += 1
+      request.reply(response({ message: 'Temporary failure', code: 'TEMPORARY_FAILURE' }, 503))
+    }).as('createUser')
+    cy.intercept(
+      'POST',
+      `${apiUrl}/auth/login`,
+      response({ token: 'recovered-token', user: registeredUser }),
+    ).as('login')
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
+
+    cy.visit('/register')
+    fillRegistration()
+    cy.contains('button', 'Criar e entrar').click()
+    cy.wait('@createUser')
+
+    cy.contains('.form-error', 'Não foi possível confirmar se a conta foi criada').should(
+      'be.visible',
+    )
+    cy.get('fieldset').should('be.disabled')
+    cy.contains('button', 'Verificar cadastro e entrar').click()
+    cy.wait('@login').its('request.body').should('deep.equal', {
+      email: registration.email,
+      password,
+    })
+    cy.wait('@getLoans')
+
+    cy.location('pathname').should('eq', '/app')
+    cy.then(() => expect(createCalls).to.equal(1))
+  })
+
+  it('exibe o conflito genérico e não tenta autenticar quando a conta já existe', () => {
     let loginCalls = 0
 
     cy.intercept('POST', `${apiUrl}/users`, {
       statusCode: 409,
       headers: corsHeaders,
-      body: { message: 'Email already registered', code: 'EMAIL_ALREADY_REGISTERED' },
+      body: { message: 'Account already registered', code: 'USER_ALREADY_REGISTERED' },
     }).as('createUser')
     cy.intercept('POST', `${apiUrl}/auth/login`, (request) => {
       loginCalls += 1
@@ -97,24 +181,17 @@ describe('Cadastro de cliente', () => {
     cy.contains('button', 'Criar e entrar').click()
 
     cy.wait('@createUser')
-    cy.contains('.form-error', 'Este e-mail já está cadastrado.').should('be.visible')
+    cy.contains('.form-error', 'Já existe um cadastro com esses dados.').should('be.visible')
     cy.contains('button', 'Criar e entrar').should('not.be.disabled')
     cy.then(() => expect(loginCalls).to.equal(0))
   })
 
-  it('orienta o cliente quando o CPF já está cadastrado', () => {
-    cy.intercept('POST', `${apiUrl}/users`, {
-      statusCode: 409,
-      headers: corsHeaders,
-      body: { message: 'CPF already registered', code: 'CPF_ALREADY_REGISTERED' },
-    }).as('createUser')
-
+  it('não envia renda com fração inferior a um centavo', () => {
     cy.visit('/register')
     fillRegistration()
-    cy.contains('button', 'Criar e entrar').click()
+    cy.get('[data-cy="monthly-income-input"]').clear().type('4200.001')
 
-    cy.wait('@createUser')
-    cy.contains('.form-error', 'Este CPF já está cadastrado.').should('be.visible')
-    cy.contains('button', 'Criar e entrar').should('not.be.disabled')
+    cy.get('[data-cy="monthly-income-input"]').should('have.attr', 'aria-invalid', 'true')
+    cy.contains('button', 'Criar e entrar').should('be.disabled')
   })
 })

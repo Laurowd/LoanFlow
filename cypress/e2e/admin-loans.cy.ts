@@ -25,12 +25,12 @@ describe('Revisão administrativa de empréstimos', () => {
   it('impede que um cliente comum acesse o backoffice', () => {
     let adminCalls = 0
 
-    cy.intercept('GET', `${apiUrl}/admin/loans`, (request) => {
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, (request) => {
       adminCalls += 1
       request.reply(response({ loans: [] }))
     })
     cy.intercept('GET', `${apiUrl}/me`, response({ user: customer }))
-    cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] }))
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] }))
 
     cy.visitAs('/admin', customer)
 
@@ -55,15 +55,126 @@ describe('Revisão administrativa de empréstimos', () => {
       makeLoan({ id: 'loan-rejected', status: 'rejected' }),
     ]
 
-    cy.intercept('GET', `${apiUrl}/admin/loans`, response({ loans })).as('getAdminLoans')
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, response({ loans })).as('getAdminLoans')
     cy.visitAs('/admin', admin)
     cy.wait('@getAdminLoans')
 
     cy.contains('article', 'Pendentes').find('strong').should('have.text', '2')
     cy.contains('article', 'Aprovados').find('strong').should('have.text', '1')
     cy.contains('article', 'Rejeitados').find('strong').should('have.text', '1')
-    cy.contains('article', 'Atenção de risco').find('strong').should('have.text', '1')
+    cy.contains('article', 'Risco recente').find('strong').should('have.text', '1')
     cy.get('.loan-card').should('have.length', 2)
+  })
+
+  it('não declara a fila zerada quando o painel mostra somente uma amostra', () => {
+    const recentLoans = Array.from({ length: 25 }, (_, index) =>
+      makeLoan({ id: `loan-approved-recent-${index}`, status: 'approved' }),
+    )
+
+    cy.intercept(
+      'GET',
+      `${apiUrl}/admin/loans?*`,
+      response({ loans: recentLoans, nextCursor: recentLoans[24]?.id }),
+    ).as('getAdminLoans')
+
+    cy.visitAs('/admin', admin)
+    cy.wait('@getAdminLoans')
+
+    cy.contains('article', 'Pendentes').find('strong').should('have.text', '0')
+    cy.contains('article', 'Aprovados').find('strong').should('have.text', '25')
+    cy.contains('Nenhuma pendência na amostra recente').should('be.visible')
+    cy.contains('Não há propostas aguardando decisão entre as 25 mais recentes.').should(
+      'be.visible',
+    )
+    cy.contains('Fila pendente zerada').should('not.exist')
+  })
+
+  it('carrega páginas adicionais da fila somente sob demanda', () => {
+    const secondLoan = makeLoan({
+      id: 'loan-second-page',
+      status: 'approved',
+      user_name: 'Cliente da segunda página',
+    })
+    let pageCalls = 0
+
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, (request) => {
+      pageCalls += 1
+      expect(request.query.limit).to.equal('25')
+      expect(request.query.cursor).to.equal(pageCalls === 1 ? undefined : pendingLoan.id)
+      request.reply(
+        pageCalls === 1
+          ? response({ loans: [pendingLoan], nextCursor: pendingLoan.id })
+          : response({ loans: [secondLoan], nextCursor: null }),
+      )
+    }).as('getAdminLoans')
+
+    cy.visitAs('/admin/loans', admin)
+    cy.wait('@getAdminLoans')
+    cy.contains('td[data-label="Cliente"]', customer.name).should('be.visible')
+    cy.then(() => expect(pageCalls).to.equal(1))
+
+    cy.contains('button', 'Carregar mais propostas').click()
+    cy.wait('@getAdminLoans')
+    cy.contains('td[data-label="Cliente"]', 'Cliente da segunda página').should('be.visible')
+    cy.then(() => expect(pageCalls).to.equal(2))
+  })
+
+  it('pagina o status no servidor e ignora uma resposta anterior obsoleta', () => {
+    const staleLoan = makeLoan({
+      id: 'loan-stale-all-statuses',
+      status: 'approved',
+      user_name: 'Resposta obsoleta',
+    })
+    const firstPendingLoan = makeLoan({
+      id: 'loan-filtered-pending-a',
+      status: 'pending_review',
+      user_name: 'Pendente da primeira página',
+    })
+    const secondPendingLoan = makeLoan({
+      id: 'loan-filtered-pending-b',
+      status: 'pending_review',
+      user_name: 'Pendente da segunda página',
+    })
+    let pendingCalls = 0
+
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, (request) => {
+      expect(request.query.limit).to.equal('25')
+
+      if (request.query.status !== 'pending_review') {
+        request.alias = 'allStatuses'
+        request.reply({
+          ...response({ loans: [staleLoan], nextCursor: null }),
+          delay: 500,
+        })
+        return
+      }
+
+      pendingCalls += 1
+      request.alias = 'pendingStatus'
+      expect(request.query.cursor).to.equal(pendingCalls === 1 ? undefined : firstPendingLoan.id)
+      request.reply(
+        pendingCalls === 1
+          ? response({ loans: [firstPendingLoan], nextCursor: firstPendingLoan.id })
+          : response({ loans: [secondPendingLoan], nextCursor: null }),
+      )
+    })
+
+    cy.visitAs('/admin/loans', admin)
+    cy.contains('.segmented-control button', 'Em revisão').click()
+    cy.wait('@pendingStatus')
+    cy.wait('@allStatuses')
+
+    cy.contains('td[data-label="Cliente"]', 'Pendente da primeira página').should('be.visible')
+    cy.contains('Resposta obsoleta').should('not.exist')
+    cy.contains('Busca e prioridade consideram somente 1 proposta já carregada').should(
+      'be.visible',
+    )
+
+    cy.contains('button', 'Carregar mais propostas').click()
+    cy.wait('@pendingStatus')
+    cy.contains('td[data-label="Cliente"]', 'Pendente da segunda página').should('be.visible')
+    cy.contains('button', 'Carregar mais propostas').should('not.exist')
+    cy.then(() => expect(pendingCalls).to.equal(2))
   })
 
   it('exige justificativa e rejeita uma proposta pendente', () => {
@@ -117,7 +228,7 @@ describe('Revisão administrativa de empréstimos', () => {
         id: 'admin-installment-2',
         loan_id: pendingLoan.id,
         installment_number: 2,
-        due_date: '2026-09-10T12:00:00.000Z',
+        due_date: '2026-09-10',
         amount: 700,
       }),
     ]
@@ -137,6 +248,7 @@ describe('Revisão administrativa de empréstimos', () => {
     cy.wait('@getLoan')
     cy.contains('button', 'Aprovar').click()
     cy.contains('[role="alertdialog"]', 'Aprovar esta proposta?').should('be.visible')
+    cy.get('#app').should('have.attr', 'inert')
     cy.contains('[role="alertdialog"] button', 'Confirmar aprovação').click()
     cy.wait('@approveLoan').should(({ request }) => {
       expect(request.method).to.equal('PATCH')
@@ -149,11 +261,51 @@ describe('Revisão administrativa de empréstimos', () => {
     cy.contains('tr', '#1').should('contain.text', '700,00')
     cy.contains('tr', '#2').should('contain.text', '700,00')
     cy.contains('button', 'Pagar').should('not.exist')
+    cy.get('#app').should('not.have.attr', 'inert')
+    cy.get('#main-content').should('be.focused')
+  })
+
+  it('reconcilia a decisão quando a resposta da aprovação se perde', () => {
+    const approvedLoan = { ...pendingLoan, status: 'approved' as const }
+    const installments = [
+      makeInstallment({
+        id: 'admin-reconciled-installment',
+        loan_id: pendingLoan.id,
+        amount: pendingLoan.installment_value,
+      }),
+    ]
+    let detailsCalls = 0
+
+    cy.intercept('GET', `${apiUrl}/admin/loans/${pendingLoan.id}`, (request) => {
+      detailsCalls += 1
+      request.reply(
+        response(
+          detailsCalls === 1
+            ? { loan: pendingLoan, installments: [] }
+            : { loan: approvedLoan, installments },
+        ),
+      )
+    }).as('getLoan')
+    cy.intercept('PATCH', `${apiUrl}/admin/loans/${pendingLoan.id}/approve`, (request) => {
+      request.reply(response({ message: 'Temporary failure', code: 'TEMPORARY_FAILURE' }, 503))
+    }).as('approveLoan')
+
+    cy.visitAs(`/admin/loans/${pendingLoan.id}`, admin)
+    cy.wait('@getLoan')
+    cy.contains('button', 'Aprovar proposta').click()
+    cy.contains('[role="alertdialog"] button', 'Confirmar aprovação').click()
+    cy.wait('@approveLoan')
+    cy.wait('@getLoan')
+
+    cy.contains('.form-success', 'A aprovação foi confirmada').should('be.visible')
+    cy.contains('h2', 'Decisão já registrada').should('be.visible')
+    cy.contains('tr', '#1').should('contain.text', '700,00')
+    cy.then(() => expect(detailsCalls).to.equal(2))
   })
 
   it('transforma a fila em cartões legíveis no celular', () => {
     cy.viewport(390, 844)
-    cy.intercept('GET', `${apiUrl}/admin/loans`, response({ loans: [pendingLoan] })).as(
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, response({ loans: [pendingLoan] })).as(
       'getAdminLoans',
     )
 

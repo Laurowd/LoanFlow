@@ -59,7 +59,7 @@ describe('Autenticação e proteção de rotas', () => {
       profileCalls += 1
       request.reply(response({ user: customer }))
     }).as('getProfile')
-    cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] })).as('getLoans')
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
 
     cy.visit('/app', {
       onBeforeLoad(window) {
@@ -77,6 +77,139 @@ describe('Autenticação e proteção de rotas', () => {
     cy.location('pathname').should('eq', '/app')
     cy.contains('h1', 'Olá, Cliente').should('be.visible')
     cy.then(() => expect(profileCalls).to.equal(1))
+    cy.window().then((window) => {
+      const session = JSON.parse(String(window.localStorage.getItem('loanflow.auth')))
+
+      expect(session.user).to.deep.equal({
+        id: customer.id,
+        name: customer.name,
+        email: customer.email,
+        role: customer.role,
+      })
+      expect(session.user).not.to.have.any.keys('cpf', 'monthly_income', 'credit_score')
+    })
+  })
+
+  it('sincroniza a identidade e o token quando outra aba troca de conta', () => {
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
+    cy.visitAs('/app/loans', customer, 'customer-token')
+    cy.wait('@getLoans')
+
+    cy.intercept('GET', `${apiUrl}/me`, response({ user: admin })).as('externalProfile')
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, response({ loans: [] })).as('getAdminLoans')
+
+    cy.window().then((window) => {
+      const previousSession = window.localStorage.getItem('loanflow.auth')
+      const externalSession = JSON.stringify({ token: 'external-admin-token', user: admin })
+
+      window.localStorage.setItem('loanflow.auth', externalSession)
+      window.dispatchEvent(
+        new window.StorageEvent('storage', {
+          key: 'loanflow.auth',
+          oldValue: previousSession,
+          newValue: externalSession,
+          storageArea: window.localStorage,
+        }),
+      )
+    })
+
+    cy.wait('@externalProfile')
+      .its('request.headers.authorization')
+      .should('eq', 'Bearer external-admin-token')
+    cy.wait('@getAdminLoans')
+      .its('request.headers.authorization')
+      .should('eq', 'Bearer external-admin-token')
+    cy.location('pathname').should('eq', '/admin')
+    cy.contains('h1', 'Mesa de crédito').should('be.visible')
+    cy.contains('.profile-chip', admin.name).should('be.visible')
+  })
+
+  it('não deixa um 401 atrasado da sessão anterior apagar a conta atual', () => {
+    let oldRequestStarted = false
+
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, (request) => {
+      oldRequestStarted = true
+      request.reply({
+        ...response({ message: 'Invalid token', code: 'TOKEN_INVALID' }, 401),
+        delay: 600,
+      })
+    }).as('oldLoans')
+
+    cy.visitAs('/app/loans', customer, 'old-customer-token')
+    cy.wrap(null).should(() => expect(oldRequestStarted).to.equal(true))
+
+    cy.intercept('GET', `${apiUrl}/me`, response({ user: admin })).as('newProfile')
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, response({ loans: [] })).as('getAdminLoans')
+
+    cy.window().then((window) => {
+      const previousSession = window.localStorage.getItem('loanflow.auth')
+      const nextSession = JSON.stringify({ token: 'new-admin-token', user: admin })
+
+      window.localStorage.setItem('loanflow.auth', nextSession)
+      window.dispatchEvent(
+        new window.StorageEvent('storage', {
+          key: 'loanflow.auth',
+          oldValue: previousSession,
+          newValue: nextSession,
+          storageArea: window.localStorage,
+        }),
+      )
+    })
+
+    cy.wait(['@newProfile', '@getAdminLoans', '@oldLoans'])
+    cy.location('pathname').should('eq', '/admin')
+    cy.contains('h1', 'Mesa de crédito').should('be.visible')
+    cy.window()
+      .its('localStorage')
+      .invoke('getItem', 'loanflow.auth')
+      .should('contain', 'new-admin-token')
+  })
+
+  it('remove a tela administrativa quando o papel muda usando o mesmo token', () => {
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, response({ loans: [] })).as('getAdminLoans')
+    cy.visitAs('/admin', admin, 'shared-role-token')
+    cy.wait('@getAdminLoans')
+
+    cy.intercept('GET', `${apiUrl}/me`, response({ user: customer })).as('customerProfile')
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
+
+    cy.window().then((window) => {
+      const previousSession = window.localStorage.getItem('loanflow.auth')
+      const downgradedSession = JSON.stringify({ token: 'shared-role-token', user: customer })
+
+      window.localStorage.setItem('loanflow.auth', downgradedSession)
+      window.dispatchEvent(
+        new window.StorageEvent('storage', {
+          key: 'loanflow.auth',
+          oldValue: previousSession,
+          newValue: downgradedSession,
+          storageArea: window.localStorage,
+        }),
+      )
+    })
+
+    cy.wait(['@customerProfile', '@getLoans'])
+    cy.location('pathname').should('eq', '/app')
+    cy.contains('h1', 'Olá, Cliente').should('be.visible')
+    cy.contains('h1', 'Mesa de crédito').should('not.exist')
+  })
+
+  it('redireciona administradores para a operação em vez de abrir rotas exclusivas do cliente', () => {
+    let clientCalls = 0
+
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, (request) => {
+      clientCalls += 1
+      request.reply(response({ loans: [] }))
+    })
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, response({ loans: [] })).as('getAdminLoans')
+
+    cy.visitAs('/app', admin)
+    cy.wait('@getAdminLoans')
+
+    cy.location('pathname').should('eq', '/admin')
+    cy.contains('h1', 'Mesa de crédito').should('be.visible')
+    cy.contains('Ver como cliente').should('not.exist')
+    cy.then(() => expect(clientCalls).to.equal(0))
   })
 
   it('autentica o cliente, restaura o destino e envia o token nas chamadas seguintes', () => {
@@ -85,7 +218,7 @@ describe('Autenticação e proteção de rotas', () => {
       `${apiUrl}/auth/login`,
       response({ token: 'cypress-token', user: customer }),
     ).as('login')
-    cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] })).as('getLoans')
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
 
     cy.visit('/app/loans')
     cy.get('input[type="email"]').type(customer.email)
@@ -128,7 +261,7 @@ describe('Autenticação e proteção de rotas', () => {
     cy.intercept('POST', `${apiUrl}/auth/login`, (request) => {
       request.reply({ ...response({ token: 'demo-user-token', user: demoUser }), delay: 250 })
     }).as('demoLogin')
-    cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] })).as('getLoans')
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] })).as('getLoans')
 
     cy.visit('/login')
     cy.get('[data-cy="demo-user-login"]').click().should('have.attr', 'aria-busy', 'true')
@@ -151,7 +284,7 @@ describe('Autenticação e proteção de rotas', () => {
       `${apiUrl}/auth/login`,
       response({ token: 'demo-admin-token', user: demoAdmin }),
     ).as('demoLogin')
-    cy.intercept('GET', `${apiUrl}/admin/loans`, response({ loans: [] })).as('getAdminLoans')
+    cy.intercept('GET', `${apiUrl}/admin/loans?*`, response({ loans: [] })).as('getAdminLoans')
 
     cy.visit('/login')
     cy.get('[data-cy="demo-admin-login"]').click()
@@ -212,19 +345,31 @@ describe('Autenticação e proteção de rotas', () => {
 
   it('abre e fecha a navegação protegida como drawer no celular', () => {
     cy.viewport(390, 844)
-    cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] }))
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] }))
 
     cy.visitAs('/app/loans', customer)
     cy.get('button[aria-label="Abrir menu principal"]').click()
     cy.get('#app-navigation').should('have.class', 'sidebar--open')
+    cy.get('#app-navigation')
+      .should('have.attr', 'role', 'dialog')
+      .and('have.attr', 'aria-modal', 'true')
+    cy.get('#main-content').should('have.attr', 'inert')
+    cy.focused().should('have.attr', 'aria-label', 'Fechar menu')
     cy.contains('#app-navigation a', 'Simular crédito').should('be.visible')
-    cy.get('button[aria-label="Fechar menu"]').last().click()
+    cy.contains('#app-navigation button', 'Sair da conta')
+      .focus()
+      .trigger('keydown', { key: 'Tab' })
+    cy.get('#app-navigation .brand-lockup').should('be.focused')
+    cy.get('button[aria-label="Fechar menu"]').click()
     cy.get('#app-navigation').should('not.have.class', 'sidebar--open')
+    cy.get('#app-navigation').should('have.attr', 'inert')
+    cy.get('#main-content').should('not.have.attr', 'inert')
+    cy.focused().should('have.attr', 'aria-label', 'Abrir menu principal')
   })
 
   it('encerra a sessão e remove os dados locais no logout', () => {
     cy.intercept('GET', `${apiUrl}/me`, response({ user: customer }))
-    cy.intercept('GET', `${apiUrl}/loans/my`, response({ loans: [] }))
+    cy.intercept('GET', `${apiUrl}/loans/my?*`, response({ loans: [] }))
 
     cy.visitAs('/app', customer)
     cy.contains('button', 'Sair da conta').click()
