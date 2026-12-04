@@ -4,6 +4,18 @@ LoanFlow é um MVP full stack de gestão de empréstimos criado para demonstrar 
 
 > Este projeto usa dados e pagamentos fictícios. Ele é adequado para estudo, demonstração e portfólio; não deve processar crédito real sem as adaptações descritas em [Limites do projeto](#limites-do-projeto).
 
+## Backend em 30 segundos
+
+- **Regras de crédito:** uma proposta pode ser aprovada automaticamente ou seguir para revisão administrativa, conforme a política descrita em [Regra de aprovação](#regra-de-aprovação).
+- **Reenvio sem duplicata:** se o cliente repetir uma solicitação após um timeout, a mesma chave de idempotência permite retomar a operação sem criar outro empréstimo.
+- **Testes com PostgreSQL:** a integração exercita cadastro, login, solicitação, pagamento demonstrativo e revisão administrativa com um banco descartável. Os testes de interface, separados, simulam as respostas HTTP.
+
+[Swagger e contrato OpenAPI](#swagger-e-openapi) · [Testes de integração](#integração-com-postgresql) · [Execuções no GitHub Actions](https://github.com/Laurowd/LoanFlow/actions)
+
+## Demonstração
+
+[Assista ao fluxo de ponta a ponta (MP4)](docs/demo/loanflow-demo.mp4): simulação como cliente, envio da proposta e aprovação na fila administrativa. O vídeo usa apenas dados fictícios em uma instância local.
+
 ![Tela de login do LoanFlow](docs/screenshots/login.png)
 
 Outras telas: [cadastro](docs/screenshots/register.png), [painel do cliente](docs/screenshots/customer-dashboard.png) e [fila administrativa](docs/screenshots/admin-loan-queue.png).
